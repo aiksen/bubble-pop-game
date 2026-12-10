@@ -1,0 +1,1653 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bubble Pop! - Juego Arcade</title>
+    <!-- Tipografía moderna y juguetona de Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+    <style>
+        /* ==========================================================================
+           VARIABLES DE DISEÑO Y ESTILOS GENERALES
+           ========================================================================== */
+        :root {
+            --bg-deep: #0b1026;
+            --bg-mid: #162147;
+            --bg-accent: #231942;
+            --glass-bg: rgba(255, 255, 255, 0.12);
+            --glass-border: rgba(255, 255, 255, 0.25);
+            --text-main: #ffffff;
+            --text-muted: #b8c4e6;
+            --gold: #ffd166;
+            --cyan: #06d6a0;
+            --pink: #ff4d8d;
+            --danger: #ff3b5c;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 25%, #1e2d66 0%, #0b1026 75%);
+            font-family: 'Fredoka', 'Nunito', sans-serif;
+            color: var(--text-main);
+            touch-action: manipulation;
+        }
+
+        /* Lienzo de juego a pantalla completa */
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        /* ==========================================================================
+           HUD SUPERIOR FLOTANTE
+           ========================================================================== */
+        .hud {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            z-index: 20;
+            pointer-events: none;
+            background: linear-gradient(180deg, rgba(11, 16, 38, 0.85) 0%, rgba(11, 16, 38, 0) 100%);
+        }
+
+        .hud.hidden {
+            display: none;
+        }
+
+        .hud-pill {
+            pointer-events: auto;
+            background: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1.5px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 6px 14px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+        }
+
+        .hud-label {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .hud-value {
+            font-size: clamp(15px, 2.5vw, 20px);
+            font-weight: 700;
+            color: #fff;
+            line-height: 1.15;
+        }
+
+        .hud-value.gold { color: var(--gold); }
+        .hud-value.combo { color: #ff85b3; }
+
+        /* Barra de saturación de pantalla */
+        .capacity-wrapper {
+            min-width: clamp(110px, 22vw, 190px);
+        }
+
+        .capacity-header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+
+        .capacity-bar-bg {
+            width: 100%;
+            height: 10px;
+            background: rgba(0, 0, 0, 0.45);
+            border-radius: 99px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .capacity-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #06d6a0, #ffd166);
+            border-radius: 99px;
+            transition: width 0.2s ease, background 0.2s ease;
+        }
+
+        .capacity-bar-fill.warning {
+            background: linear-gradient(90deg, #ff9f1c, #ff3b5c);
+            animation: pulseDanger 0.5s infinite alternate;
+        }
+
+        @keyframes pulseDanger {
+            from { filter: brightness(1); }
+            to { filter: brightness(1.4); }
+        }
+
+        .btn-icon {
+            pointer-events: auto;
+            width: 44px;
+            height: 44px;
+            border-radius: 14px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            border: 1.5px solid var(--glass-border);
+            color: #fff;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+            transition: transform 0.12s, background 0.15s;
+        }
+
+        .btn-icon:hover {
+            background: rgba(255, 255, 255, 0.22);
+            transform: scale(1.06);
+        }
+
+        .btn-icon:active {
+            transform: scale(0.95);
+        }
+
+        /* Borde rojo pulsante cuando la pantalla está casi llena */
+        .danger-vignette {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            box-shadow: inset 0 0 65px rgba(255, 59, 92, 0.65);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            z-index: 15;
+        }
+
+        .danger-vignette.active {
+            opacity: 1;
+            animation: vignettePulse 0.7s infinite alternate;
+        }
+
+        @keyframes vignettePulse {
+            from { opacity: 0.45; }
+            to { opacity: 0.95; }
+        }
+
+        /* Destello rojo instantáneo por error de color */
+        .error-flash {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background: radial-gradient(circle, rgba(255, 59, 92, 0.25) 0%, rgba(255, 10, 50, 0.72) 100%);
+            opacity: 0;
+            z-index: 35;
+            transition: opacity 0.12s ease-out;
+        }
+
+        .error-flash.active {
+            opacity: 1;
+        }
+
+        /* ==========================================================================
+           PANTALLAS SUPERPUESTAS (INICIO, PAUSA, GAME OVER)
+           ========================================================================== */
+        .overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(10, 14, 34, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 40;
+            transition: opacity 0.25s ease;
+        }
+
+        .overlay.hidden {
+            display: none;
+        }
+
+        .card {
+            background: linear-gradient(160deg, rgba(35, 46, 94, 0.92) 0%, rgba(18, 24, 54, 0.96) 100%);
+            border: 2px solid rgba(255, 255, 255, 0.22);
+            border-radius: 28px;
+            padding: 28px 24px;
+            max-width: 440px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+            animation: cardPopIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes cardPopIn {
+            from { transform: scale(0.88); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        /* Título animado Bubble Pop! */
+        .logo-title {
+            font-size: clamp(38px, 8vw, 54px);
+            font-weight: 700;
+            line-height: 1.05;
+            margin-bottom: 6px;
+            background: linear-gradient(180deg, #ffffff 0%, #72efdd 45%, #ff6b9d 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 5px 0 rgba(12, 16, 40, 0.85));
+            animation: floatLogo 2.8s ease-in-out infinite;
+        }
+
+        @keyframes floatLogo {
+            0%, 100% { transform: translateY(0) rotate(-1deg); }
+            50% { transform: translateY(-7px) rotate(1deg); }
+        }
+
+        .subtitle {
+            font-size: 14px;
+            color: var(--text-muted);
+            margin-bottom: 18px;
+            line-height: 1.45;
+        }
+
+        .record-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 209, 102, 0.15);
+            border: 1.5px solid rgba(255, 209, 102, 0.45);
+            color: var(--gold);
+            padding: 6px 16px;
+            border-radius: 99px;
+            font-size: 14px;
+            font-weight: 700;
+            margin-bottom: 20px;
+        }
+
+        /* Selector de Dificultad */
+        .mode-label {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+
+        .mode-selector {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 22px;
+        }
+
+        .mode-btn {
+            background: rgba(255, 255, 255, 0.08);
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            border-radius: 14px;
+            padding: 10px 6px;
+            color: var(--text-muted);
+            font-family: 'Fredoka', sans-serif;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .mode-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            color: #fff;
+        }
+
+        .mode-btn.active {
+            background: linear-gradient(135deg, #06d6a0 0%, #118ab2 100%);
+            border-color: #ffffff;
+            color: #ffffff;
+            box-shadow: 0 6px 16px rgba(6, 214, 160, 0.35);
+            transform: translateY(-2px);
+        }
+
+        /* Botones principales */
+        .btn-primary {
+            width: 100%;
+            padding: 15px 24px;
+            border-radius: 18px;
+            border: none;
+            background: linear-gradient(135deg, #ff4d8d 0%, #ff8c42 100%);
+            color: #fff;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            box-shadow: 0 8px 22px rgba(255, 77, 141, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.4);
+            transition: transform 0.12s, filter 0.15s;
+            margin-bottom: 12px;
+        }
+
+        .btn-primary:hover {
+            filter: brightness(1.08);
+            transform: translateY(-2px);
+        }
+
+        .btn-primary:active {
+            transform: translateY(2px);
+        }
+
+        .btn-secondary {
+            width: 100%;
+            padding: 12px 20px;
+            border-radius: 16px;
+            border: 1.5px solid rgba(255, 255, 255, 0.25);
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s, transform 0.12s;
+            margin-top: 6px;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.18);
+        }
+
+        /* Cuadrícula de Estadísticas en Game Over */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin: 18px 0 22px;
+        }
+
+        .stat-box {
+            background: rgba(0, 0, 0, 0.28);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 16px;
+            padding: 12px 8px;
+        }
+
+        .stat-box .stat-label {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .stat-box .stat-val {
+            font-size: 20px;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .stat-box .stat-val.highlight {
+            color: var(--gold);
+        }
+
+        .tip-text {
+            font-size: 12px;
+            color: #93a3d1;
+            margin-top: 10px;
+        }
+
+        @media (max-width: 520px) {
+            .hud {
+                padding: 8px 10px;
+                gap: 6px;
+            }
+            .hud-pill {
+                padding: 5px 9px;
+                border-radius: 12px;
+            }
+            .capacity-wrapper {
+                min-width: 95px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Efecto visual de alerta cuando la pantalla se llena -->
+    <div class="danger-vignette" id="dangerVignette"></div>
+    <!-- Destello rojo dramático al fallar de color -->
+    <div class="error-flash" id="errorFlash"></div>
+
+    <!-- HUD SUPERIOR -->
+    <header class="hud hidden" id="hud">
+        <div class="hud-pill">
+            <span class="hud-label">Puntos</span>
+            <span class="hud-value gold" id="hudScore">0</span>
+        </div>
+
+        <div class="hud-pill">
+            <span class="hud-label">Nivel</span>
+            <span class="hud-value" id="hudLevel">1</span>
+        </div>
+
+        <div class="hud-pill">
+            <span class="hud-label">Combo</span>
+            <span class="hud-value combo" id="hudCombo">x1</span>
+        </div>
+
+        <div class="hud-pill capacity-wrapper">
+            <div class="capacity-header">
+                <span class="hud-label">Burbujas</span>
+                <span class="hud-label" id="hudCapacityText">0/22</span>
+            </div>
+            <div class="capacity-bar-bg">
+                <div class="capacity-bar-fill" id="hudCapacityFill"></div>
+            </div>
+        </div>
+
+        <button class="btn-icon" id="btnPause" title="Pausar juego (P)">II</button>
+    </header>
+
+    <!-- LIENZO INTERACTIVO -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- PANTALLA DE INICIO -->
+    <section class="overlay" id="screenStart">
+        <div class="card">
+            <h1 class="logo-title">Bubble Pop!</h1>
+            <p class="subtitle">
+                Toca <strong>dos burbujas seguidas del mismo color</strong> para hacerlas explotar. ¡Cuidado! Si tocas un color distinto, <strong>pierdes al instante</strong>.
+            </p>
+
+            <div class="record-badge">
+                <span>🏆 Récord:</span>
+                <span id="startHighScore">0</span>
+            </div>
+
+            <div class="mode-label">Elige el ritmo de juego</div>
+            <div class="mode-selector" id="modeSelector">
+                <button class="mode-btn" data-mode="relaxed">Relajado</button>
+                <button class="mode-btn active" data-mode="arcade">Arcade</button>
+                <button class="mode-btn" data-mode="frenzy">Frenesí</button>
+            </div>
+
+            <button class="btn-primary" id="btnPlay">¡JUGAR AHORA!</button>
+            <button class="btn-secondary" id="btnSoundToggle">🔊 Sonido: ACTIVADO</button>
+
+            <p class="tip-text">Consejo: ¡Encadena parejas rápidas para multiplicar tu combo!</p>
+        </div>
+    </section>
+
+    <!-- PANTALLA DE PAUSA -->
+    <section class="overlay hidden" id="screenPause">
+        <div class="card" style="max-width: 360px;">
+            <h2 style="font-size: 30px; margin-bottom: 10px;">Juego en Pausa</h2>
+            <p class="subtitle">Tómate un respiro antes de seguir explotando burbujas.</p>
+
+            <button class="btn-primary" id="btnResume">▶ Continuar</button>
+            <button class="btn-secondary" id="btnPauseSound">🔊 Sonido: ACTIVADO</button>
+            <button class="btn-secondary" id="btnRestartFromPause">↻ Reiniciar Partida</button>
+            <button class="btn-secondary" id="btnQuitToMenu">⌂ Menú Principal</button>
+        </div>
+    </section>
+
+    <!-- PANTALLA DE GAME OVER -->
+    <section class="overlay hidden" id="screenGameOver">
+        <div class="card">
+            <div id="gameOverEmoji" style="font-size: 40px; margin-bottom: 4px;">🫧💥</div>
+            <h2 id="gameOverTitle" style="font-size: 30px; color: #ff6b9d; margin-bottom: 6px;">¡Pantalla Llena!</h2>
+            <p class="subtitle" id="gameOverReason" style="color: #ffb3c1; font-weight: 600; margin-bottom: 10px;"></p>
+            <p class="subtitle" id="newRecordBanner" style="color: #ffd166; font-weight: 700; display: none;">
+                ★ ¡NUEVO RÉCORD PERSONAL! ★
+            </p>
+
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-label">Puntuación Final</div>
+                    <div class="stat-val highlight" id="statFinalScore">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Mejor Récord</div>
+                    <div class="stat-val" id="statBestScore">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Máximo Combo</div>
+                    <div class="stat-val" id="statMaxCombo">x1</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Burbujas / Nivel</div>
+                    <div class="stat-val" id="statPoppedLevel">0 / Nv.1</div>
+                </div>
+            </div>
+
+            <button class="btn-primary" id="btnPlayAgain">↻ Jugar de Nuevo</button>
+            <button class="btn-secondary" id="btnGameOverMenu">⌂ Menú Principal</button>
+        </div>
+    </section>
+
+    <script>
+        /* ==========================================================================
+           1. MOTOR DE SONIDO SINTETIZADO (WEB AUDIO API - POP! REALISTA)
+           ========================================================================== */
+        class SoundEngine {
+            constructor() {
+                this.enabled = true;
+                this.ctx = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioCtx();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            // Sonido suave al tocar/seleccionar la primera burbuja
+            playSelect() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(420, now);
+                osc.frequency.exponentialRampToValueAtTime(680, now + 0.08);
+
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.09);
+            }
+
+            // Sonido claro y jugoso de "POP!" al explotar una pareja
+            playPop(combo = 1) {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+
+                // Oscilador principal de burbuja que sube rápido de tono
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                // El tono sube ligeramente con cada combo para hacerlo más gratificante
+                const pitchBoost = Math.min(combo * 28, 280);
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(240 + pitchBoost, now);
+                osc.frequency.exponentialRampToValueAtTime(880 + pitchBoost, now + 0.065);
+                osc.frequency.exponentialRampToValueAtTime(320, now + 0.12);
+
+                gain.gain.setValueAtTime(0.28, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.13);
+
+                // Segundo destello armónico cristalino
+                const chime = this.ctx.createOscillator();
+                const chimeGain = this.ctx.createGain();
+                chime.type = 'triangle';
+                chime.frequency.setValueAtTime(660 + pitchBoost, now + 0.02);
+                chime.frequency.exponentialRampToValueAtTime(1180 + pitchBoost, now + 0.14);
+
+                chimeGain.gain.setValueAtTime(0.1, now + 0.02);
+                chimeGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+                chime.connect(chimeGain);
+                chimeGain.connect(this.ctx.destination);
+                chime.start(now + 0.02);
+                chime.stop(now + 0.15);
+            }
+
+            // Sonido leve de cambio/fallo cuando tocas un color distinto
+            playMismatch() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(260, now);
+                osc.frequency.exponentialRampToValueAtTime(165, now + 0.12);
+
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.13);
+            }
+
+            // Sonido dramático de buzzer/error fatal al tocar un color equivocado
+            playWrongColorBuzzer() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+
+                [145, 110].forEach((freq, idx) => {
+                    const start = now + idx * 0.14;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(freq, start);
+                    osc.frequency.linearRampToValueAtTime(freq * 0.72, start + 0.24);
+
+                    gain.gain.setValueAtTime(0.24, start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.26);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.26);
+                });
+            }
+
+            // Sonido de subida de nivel
+            playLevelUp() {
+                if (!this.enabled) return;
+                this.init();
+                const notes = [523.25, 659.25, 783.99, 1046.5];
+                notes.forEach((freq, idx) => {
+                    const now = this.ctx.currentTime + idx * 0.07;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.11, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.18);
+                });
+            }
+
+            // Sonido de Game Over
+            playGameOver() {
+                if (!this.enabled) return;
+                this.init();
+                const notes = [392, 349.23, 311.13, 261.63];
+                notes.forEach((freq, idx) => {
+                    const now = this.ctx.currentTime + idx * 0.14;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                });
+            }
+        }
+
+        const sound = new SoundEngine();
+
+        /* ==========================================================================
+           2. PALETA DE COLORES VIBRANTES Y CONFIGURACIÓN DE MODOS
+           ========================================================================== */
+        const BUBBLE_COLORS = [
+            { name: 'rosa',     main: '#ff4d8d', light: '#ffb3cf', dark: '#a31649', glow: 'rgba(255, 77, 141, 0.7)' },
+            { name: 'turquesa', main: '#06d6a0', light: '#a8ffea', dark: '#036b50', glow: 'rgba(6, 214, 160, 0.7)' },
+            { name: 'dorado',   main: '#ffd166', light: '#fff2cc', dark: '#9e7411', glow: 'rgba(255, 209, 102, 0.7)' },
+            { name: 'celeste',  main: '#3a86ff', light: '#b8d4ff', dark: '#14428c', glow: 'rgba(58, 134, 255, 0.7)' },
+            { name: 'violeta',  main: '#9b5de5', light: '#e2c7ff', dark: '#4f1e8a', glow: 'rgba(155, 93, 229, 0.7)' },
+            { name: 'naranja',  main: '#ff7b00', light: '#ffd4ab', dark: '#8f4300', glow: 'rgba(255, 123, 0, 0.7)' }
+        ];
+
+        const MODES = {
+            relaxed: {
+                label: 'Relajado',
+                initialInterval: 1.55,
+                minInterval: 0.65,
+                speedMult: 0.75,
+                maxBubbles: 24,
+                startColors: 4
+            },
+            arcade: {
+                label: 'Arcade',
+                initialInterval: 1.20,
+                minInterval: 0.42,
+                speedMult: 1.0,
+                maxBubbles: 22,
+                startColors: 4
+            },
+            frenzy: {
+                label: 'Frenesí',
+                initialInterval: 0.85,
+                minInterval: 0.30,
+                speedMult: 1.32,
+                maxBubbles: 20,
+                startColors: 5
+            }
+        };
+
+        /* ==========================================================================
+           3. ESTADO DEL JUEGO Y VARIABLES GLOBALES
+           ========================================================================== */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        let gameState = 'START'; // START, PLAYING, PAUSED, GAMEOVER
+        let selectedMode = 'arcade';
+        let highScore = parseInt(localStorage.getItem('bubblePopHighScore') || '0', 10);
+
+        // Estadísticas de partida
+        let score = 0;
+        let level = 1;
+        let combo = 1;
+        let maxCombo = 1;
+        let poppedCount = 0;
+        let comboTimer = 0;
+        const COMBO_WINDOW = 2.6; // Segundos para mantener el combo activo
+
+        // Colecciones de entidades
+        let bubbles = [];
+        let selectedBubble = null;
+        let mismatchPair = null; // Guarda las 2 burbujas en conflicto antes del Game Over
+        let shakeTime = 0;
+        let gameOverTimeout = null;
+        let particles = [];
+        let shockwaves = [];
+        let floatingTexts = [];
+        let bgAmbientBubbles = [];
+
+        // Control de tiempo y generación
+        let lastTime = 0;
+        let spawnTimer = 0;
+        let nextBubbleId = 1;
+
+        /* ==========================================================================
+           4. AJUSTE RESPONSIVO DEL LIENZO
+           ========================================================================== */
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Burbujas decorativas suaves en el fondo
+        for (let i = 0; i < 18; i++) {
+            bgAmbientBubbles.push({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                r: 8 + Math.random() * 26,
+                vy: 12 + Math.random() * 20,
+                alpha: 0.04 + Math.random() * 0.07
+            });
+        }
+
+        /* ==========================================================================
+           5. GENERACIÓN JUSTA Y PROGRESIVA DE BURBUJAS
+           ========================================================================== */
+        function getActiveColorPool() {
+            const modeCfg = MODES[selectedMode];
+            // A medida que sube el nivel se desbloquean hasta los 6 colores
+            const count = Math.min(BUBBLE_COLORS.length, modeCfg.startColors + Math.floor((level - 1) / 3));
+            return BUBBLE_COLORS.slice(0, count);
+        }
+
+        function chooseFairColor() {
+            const pool = getActiveColorPool();
+
+            // Contar cuántas burbujas hay de cada color actualmente en pantalla
+            const counts = new Map();
+            pool.forEach(c => counts.set(c.name, 0));
+            bubbles.forEach(b => {
+                if (counts.has(b.color.name)) {
+                    counts.set(b.color.name, counts.get(b.color.name) + 1);
+                }
+            });
+
+            // Buscar colores que tengan número IMPAR de burbujas (para formar parejas)
+            const oddColors = pool.filter(c => (counts.get(c.name) % 2) === 1);
+
+            // 75% de probabilidad de completar un par existente para evitar bloqueos injustos
+            if (oddColors.length > 0 && Math.random() < 0.75) {
+                return oddColors[Math.floor(Math.random() * oddColors.length)];
+            }
+
+            return pool[Math.floor(Math.random() * pool.length)];
+        }
+
+        function chooseProgressiveRadius() {
+            // Al principio tamaño estándar cómodo (34-40px)
+            // Conforme avanza el nivel aparecen burbujas grandes (hasta 52px) y pequeñas rápidas (hasta 22px)
+            const baseScale = Math.min(width, height) < 520 ? 0.85 : 1.0;
+
+            if (level === 1) {
+                return (35 + Math.random() * 7) * baseScale;
+            } else if (level <= 3) {
+                const sizes = [28, 36, 44];
+                const pick = sizes[Math.floor(Math.random() * sizes.length)];
+                return (pick + (Math.random() * 4 - 2)) * baseScale;
+            } else {
+                // Variedad completa: pequeñas, medianas y grandes
+                const roll = Math.random();
+                let r;
+                if (roll < 0.35) r = 22 + Math.random() * 6;       // Pequeña (más puntos y ágil)
+                else if (roll < 0.75) r = 33 + Math.random() * 8;  // Mediana
+                else r = 45 + Math.random() * 8;                   // Grande
+                return r * baseScale;
+            }
+        }
+
+        function spawnBubble(forcedColor = null) {
+            const modeCfg = MODES[selectedMode];
+            if (bubbles.length >= modeCfg.maxBubbles) return;
+
+            const radius = chooseProgressiveRadius();
+            const color = forcedColor || chooseFairColor();
+            const topMargin = 82;
+            const bottomMargin = 24;
+
+            // Intentar encontrar una posición que no se solape demasiado con otras burbujas
+            let x = radius + 20 + Math.random() * (width - (radius + 20) * 2);
+            let y = topMargin + radius + Math.random() * (height - topMargin - bottomMargin - radius * 2);
+
+            for (let attempt = 0; attempt < 15; attempt++) {
+                const candX = radius + 20 + Math.random() * Math.max(40, width - (radius + 20) * 2);
+                const candY = topMargin + radius + Math.random() * Math.max(40, height - topMargin - bottomMargin - radius * 2);
+                const overlaps = bubbles.some(b => Math.hypot(b.x - candX, b.y - candY) < b.radius + radius + 8);
+                if (!overlaps) {
+                    x = candX;
+                    y = candY;
+                    break;
+                }
+            }
+
+            // Velocidad progresiva según nivel y tamaño (las pequeñas se mueven algo más rápido)
+            const levelSpeedFactor = 1 + (level - 1) * 0.11;
+            const sizeSpeedFactor = 36 / radius;
+            const baseSpeed = (38 + Math.random() * 26) * modeCfg.speedMult * levelSpeedFactor * Math.min(sizeSpeedFactor, 1.35);
+            const angle = Math.random() * Math.PI * 2;
+
+            bubbles.push({
+                id: nextBubbleId++,
+                x,
+                y,
+                vx: Math.cos(angle) * baseSpeed,
+                vy: Math.sin(angle) * baseSpeed,
+                radius,
+                scale: 0.1, // Animación suave de aparición
+                color,
+                wobblePhase: Math.random() * Math.PI * 2,
+                wobbleSpeed: 2.5 + Math.random() * 2
+            });
+        }
+
+        /* ==========================================================================
+           6. EFECTOS VISUALES (PARTÍCULAS, ONDAS Y TEXTO FLOTANTE 'POP!')
+           ========================================================================== */
+        function createPopEffects(x, y, color, radius, textLabel, isBigPop = false) {
+            // Onda expansiva
+            shockwaves.push({
+                x, y,
+                r: radius * 0.5,
+                maxR: radius * 2.3,
+                alpha: 0.9,
+                color: color.light
+            });
+
+            // Partículas de colores brillantes
+            const count = isBigPop ? 18 : 12;
+            for (let i = 0; i < count; i++) {
+                const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.3;
+                const spd = 90 + Math.random() * 190;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd,
+                    r: 3 + Math.random() * 5,
+                    color: i % 2 === 0 ? color.main : color.light,
+                    alpha: 1,
+                    life: 0.45 + Math.random() * 0.25
+                });
+            }
+
+            // Indicador visual fugaz "POP!" y puntos
+            floatingTexts.push({
+                x,
+                y: y - 8,
+                vy: -65,
+                text: textLabel,
+                color: '#ffffff',
+                stroke: color.dark,
+                alpha: 1,
+                scale: isBigPop ? 1.25 : 1.0,
+                life: 0.75
+            });
+        }
+
+        /* ==========================================================================
+           7. LÓGICA DE INTERACCIÓN (TOQUE / CLIC EN BURBUJAS)
+           ========================================================================== */
+        function handlePointerDown(clientX, clientY) {
+            if (gameState !== 'PLAYING') return;
+
+            // Buscar la burbuja tocada (priorizando las más cercanas al punto de toque)
+            // Añadimos un pequeño margen táctil (+8px) para facilitar el toque en móvil
+            let hitBubble = null;
+            let bestDist = Infinity;
+
+            for (let i = bubbles.length - 1; i >= 0; i--) {
+                const b = bubbles[i];
+                const dist = Math.hypot(clientX - b.x, clientY - b.y);
+                if (dist <= b.radius + 8 && dist < bestDist) {
+                    bestDist = dist;
+                    hitBubble = b;
+                }
+            }
+
+            if (!hitBubble) return;
+
+            // Caso A: No había ninguna burbuja seleccionada
+            if (!selectedBubble) {
+                selectedBubble = hitBubble;
+                sound.playSelect();
+                return;
+            }
+
+            // Caso B: Tocó exactamente la misma burbuja -> deseleccionar
+            if (selectedBubble.id === hitBubble.id) {
+                selectedBubble = null;
+                sound.playMismatch();
+                return;
+            }
+
+            // Caso C: Segunda burbuja es del MISMO COLOR -> ¡POP!
+            if (selectedBubble.color.name === hitBubble.color.name) {
+                const first = selectedBubble;
+                const second = hitBubble;
+                selectedBubble = null;
+
+                // Eliminar ambas burbujas
+                bubbles = bubbles.filter(b => b.id !== first.id && b.id !== second.id);
+
+                // Actualizar combo
+                if (comboTimer > 0) {
+                    combo++;
+                } else {
+                    combo = 1;
+                }
+                comboTimer = COMBO_WINDOW;
+                if (combo > maxCombo) maxCombo = combo;
+
+                // Calcular puntos (burbujas pequeñas otorgan un extra de precisión)
+                const sizeBonus = (first.radius < 30 || second.radius < 30) ? 40 : 0;
+                const gained = (100 + sizeBonus) * combo;
+                score += gained;
+                poppedCount += 2;
+
+                // Subir de nivel cada 10 burbujas explotadas
+                const newLevel = Math.floor(poppedCount / 10) + 1;
+                if (newLevel > level) {
+                    level = newLevel;
+                    sound.playLevelUp();
+                    floatingTexts.push({
+                        x: width / 2,
+                        y: height * 0.28,
+                        vy: -40,
+                        text: `¡NIVEL ${level}!`,
+                        color: '#ffd166',
+                        stroke: '#1b263b',
+                        alpha: 1,
+                        scale: 1.4,
+                        life: 1.1
+                    });
+                }
+
+                // Sonido POP! y efectos visuales en ambas burbujas
+                sound.playPop(combo);
+                const labelFirst = combo > 1 ? `POP! x${combo}` : 'POP!';
+                const labelSecond = `+${gained}`;
+                createPopEffects(first.x, first.y, first.color, first.radius, labelFirst, false);
+                createPopEffects(second.x, second.y, second.color, second.radius, labelSecond, true);
+
+                updateHUD();
+            } else {
+                // Caso D: Color distinto -> ¡DERROTA INMEDIATA!
+                const first = selectedBubble;
+                const second = hitBubble;
+                selectedBubble = null;
+                triggerWrongColorGameOver(first, second);
+            }
+        }
+
+        // Eventos unificados de ratón y pantalla táctil
+        canvas.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            handlePointerDown(e.clientX, e.clientY);
+        });
+
+        /* ==========================================================================
+           8. ACTUALIZACIÓN DE FÍSICA Y ESTADO POR FOTOGRAMA
+           ========================================================================== */
+        function update(dt) {
+            // Animar burbujas decorativas del fondo siempre
+            bgAmbientBubbles.forEach(ab => {
+                ab.y -= ab.vy * dt;
+                if (ab.y + ab.r < 0) {
+                    ab.y = height + ab.r;
+                    ab.x = Math.random() * width;
+                }
+            });
+
+            if (shakeTime > 0) {
+                shakeTime = Math.max(0, shakeTime - dt);
+            }
+
+            if (gameState !== 'PLAYING') return;
+
+            const modeCfg = MODES[selectedMode];
+
+            // Temporizador de combo
+            if (comboTimer > 0) {
+                comboTimer -= dt;
+                if (comboTimer <= 0) {
+                    combo = 1;
+                    updateHUD();
+                }
+            }
+
+            // Generación progresiva de nuevas burbujas
+            const currentInterval = Math.max(
+                modeCfg.minInterval,
+                modeCfg.initialInterval * Math.pow(0.91, level - 1)
+            );
+
+            spawnTimer += dt;
+            if (spawnTimer >= currentInterval) {
+                spawnTimer = 0;
+                spawnBubble();
+
+                // En niveles altos (Nv. 4+) ocasionalmente aparecen 2 burbujas juntas
+                if (level >= 4 && Math.random() < 0.25 && bubbles.length < modeCfg.maxBubbles - 1) {
+                    spawnBubble();
+                }
+            }
+
+            // Verificar condición de derrota (pantalla saturada)
+            if (bubbles.length >= modeCfg.maxBubbles) {
+                triggerGameOver('saturated');
+                return;
+            }
+
+            // Actualizar física y colisiones elásticas de cada burbuja
+            const topBound = 76;
+            const bottomBound = height - 14;
+
+            for (let i = 0; i < bubbles.length; i++) {
+                const b = bubbles[i];
+
+                // Crecimiento suave al aparecer
+                if (b.scale < 1) {
+                    b.scale = Math.min(1, b.scale + dt * 4.5);
+                }
+
+                b.wobblePhase += b.wobbleSpeed * dt;
+                b.x += b.vx * dt;
+                b.y += b.vy * dt;
+
+                // Rebote contra bordes de pantalla
+                if (b.x - b.radius < 10) {
+                    b.x = 10 + b.radius;
+                    b.vx = Math.abs(b.vx);
+                } else if (b.x + b.radius > width - 10) {
+                    b.x = width - 10 - b.radius;
+                    b.vx = -Math.abs(b.vx);
+                }
+
+                if (b.y - b.radius < topBound) {
+                    b.y = topBound + b.radius;
+                    b.vy = Math.abs(b.vy);
+                } else if (b.y + b.radius > bottomBound) {
+                    b.y = bottomBound - b.radius;
+                    b.vy = -Math.abs(b.vy);
+                }
+            }
+
+            // Rebote suave entre burbujas para que no se apilen unas encima de otras
+            for (let i = 0; i < bubbles.length; i++) {
+                for (let j = i + 1; j < bubbles.length; j++) {
+                    const b1 = bubbles[i];
+                    const b2 = bubbles[j];
+                    const dx = b2.x - b1.x;
+                    const dy = b2.y - b1.y;
+                    const dist = Math.hypot(dx, dy);
+                    const minDist = b1.radius + b2.radius + 4;
+
+                    if (dist > 0 && dist < minDist) {
+                        const nx = dx / dist;
+                        const ny = dy / dist;
+                        const overlap = (minDist - dist) * 0.5;
+
+                        b1.x -= nx * overlap;
+                        b1.y -= ny * overlap;
+                        b2.x += nx * overlap;
+                        b2.y += ny * overlap;
+
+                        // Intercambiar componente normal de velocidad
+                        const dvx = b2.vx - b1.vx;
+                        const dvy = b2.vy - b1.vy;
+                        const dot = dvx * nx + dvy * ny;
+                        if (dot < 0) {
+                            b1.vx += dot * nx;
+                            b1.vy += dot * ny;
+                            b2.vx -= dot * nx;
+                            b2.vy -= dot * ny;
+                        }
+                    }
+                }
+            }
+
+            // Actualizar partículas
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vx *= 0.94;
+                p.vy *= 0.94;
+                p.life -= dt;
+                p.alpha = Math.max(0, p.life / 0.6);
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            // Actualizar ondas expansivas
+            for (let i = shockwaves.length - 1; i >= 0; i--) {
+                const sw = shockwaves[i];
+                sw.r += (sw.maxR - sw.r) * 10 * dt;
+                sw.alpha -= 2.4 * dt;
+                if (sw.alpha <= 0) shockwaves.splice(i, 1);
+            }
+
+            // Actualizar textos flotantes
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y += ft.vy * dt;
+                ft.life -= dt;
+                ft.alpha = Math.min(1, ft.life * 1.8);
+                if (ft.life <= 0) floatingTexts.splice(i, 1);
+            }
+
+            updateHUD();
+        }
+
+        /* ==========================================================================
+           9. RENDERIZADO DE BURBUJAS BRILLANTES Y EFECTOS EN CANVAS
+           ========================================================================== */
+        function drawBubble(b) {
+            const isSelected = selectedBubble && selectedBubble.id === b.id;
+            const isMismatched = mismatchPair && (mismatchPair.first.id === b.id || mismatchPair.second.id === b.id);
+            const pulseScale = (isSelected || isMismatched) ? 1.14 + Math.sin(performance.now() * 0.016) * 0.06 : 1.0;
+            const wobbleX = 1 + Math.sin(b.wobblePhase) * 0.03;
+            const wobbleY = 1 - Math.sin(b.wobblePhase) * 0.03;
+            const r = b.radius * b.scale * pulseScale;
+
+            ctx.save();
+            ctx.translate(b.x, b.y);
+
+            // Halo rojo de error si forma parte del par que no coincidió
+            if (isMismatched) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(0, 0, r + 11, 0, Math.PI * 2);
+                ctx.strokeStyle = '#ff3b5c';
+                ctx.lineWidth = 4.5;
+                ctx.stroke();
+                ctx.restore();
+
+                ctx.shadowColor = '#ff3b5c';
+                ctx.shadowBlur = 26;
+            } else if (isSelected) {
+                // Halo brillante exterior si la burbuja está seleccionada
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(0, 0, r + 9, 0, Math.PI * 2);
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 3.5;
+                ctx.setLineDash([8, 6]);
+                ctx.rotate(performance.now() * 0.003);
+                ctx.stroke();
+                ctx.restore();
+
+                ctx.shadowColor = '#ffffff';
+                ctx.shadowBlur = 22;
+            } else {
+                ctx.shadowColor = b.color.glow;
+                ctx.shadowBlur = 12;
+            }
+
+            ctx.scale(wobbleX, wobbleY);
+
+            // Cuerpo principal de la burbuja con degradado esférico
+            const grad = ctx.createRadialGradient(-r * 0.32, -r * 0.35, r * 0.1, 0, 0, r);
+            grad.addColorStop(0, b.color.light);
+            grad.addColorStop(0.55, b.color.main);
+            grad.addColorStop(1, b.color.dark);
+
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.fillStyle = grad;
+            ctx.fill();
+
+            // Borde luminoso translúcido
+            ctx.lineWidth = isSelected ? 3 : 2;
+            ctx.strokeStyle = isSelected ? '#ffffff' : 'rgba(255, 255, 255, 0.55)';
+            ctx.stroke();
+
+            ctx.shadowBlur = 0;
+
+            // Reflejo especular principal (efecto pompa de jabón / cristal)
+            ctx.save();
+            ctx.rotate(-Math.PI / 4);
+            ctx.beginPath();
+            ctx.ellipse(0, -r * 0.52, r * 0.36, r * 0.16, 0, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+            ctx.fill();
+
+            // Segundo puntito de brillo
+            ctx.beginPath();
+            ctx.arc(r * 0.34, -r * 0.35, r * 0.09, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+            ctx.fill();
+            ctx.restore();
+
+            ctx.restore();
+        }
+
+        function render() {
+            ctx.clearRect(0, 0, width, height);
+
+            ctx.save();
+            if (shakeTime > 0) {
+                const intensity = (shakeTime / 0.55) * 14;
+                const dx = (Math.random() - 0.5) * 2 * intensity;
+                const dy = (Math.random() - 0.5) * 2 * intensity;
+                ctx.translate(dx, dy);
+            }
+
+            // 1. Dibujar burbujas ambientales de fondo
+            bgAmbientBubbles.forEach(ab => {
+                ctx.beginPath();
+                ctx.arc(ab.x, ab.y, ab.r, 0, Math.PI * 2);
+                ctx.strokeStyle = `rgba(255, 255, 255, ${ab.alpha})`;
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+            });
+
+            // 2. Línea conectora sutil si hay una burbuja seleccionada
+            if (selectedBubble && gameState === 'PLAYING') {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(selectedBubble.x, selectedBubble.y, selectedBubble.radius + 15, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 2b. Línea roja de conflicto entre las dos burbujas de distinto color
+            if (mismatchPair) {
+                const { first, second } = mismatchPair;
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(first.x, first.y);
+                ctx.lineTo(second.x, second.y);
+                ctx.strokeStyle = '#ff3b5c';
+                ctx.lineWidth = 5;
+                ctx.setLineDash([10, 7]);
+                ctx.stroke();
+
+                const midX = (first.x + second.x) / 2;
+                const midY = (first.y + second.y) / 2;
+                ctx.fillStyle = '#ff3b5c';
+                ctx.beginPath();
+                ctx.arc(midX, midY, 18, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.font = "700 20px 'Fredoka', sans-serif";
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('✕', midX, midY + 1);
+                ctx.restore();
+            }
+
+            // 3. Dibujar burbujas activas
+            for (let i = 0; i < bubbles.length; i++) {
+                drawBubble(bubbles[i]);
+            }
+
+            // 4. Dibujar ondas expansivas
+            shockwaves.forEach(sw => {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+                ctx.strokeStyle = sw.color;
+                ctx.globalAlpha = Math.max(0, sw.alpha);
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                ctx.restore();
+            });
+
+            // 5. Dibujar partículas de explosión
+            particles.forEach(p => {
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fillStyle = p.color;
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // 6. Dibujar textos flotantes ("POP!", "+200", "¡NIVEL 2!")
+            floatingTexts.forEach(ft => {
+                ctx.save();
+                ctx.globalAlpha = ft.alpha;
+                ctx.font = `700 ${Math.round(22 * ft.scale)}px 'Fredoka', sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.lineWidth = 4;
+                ctx.strokeStyle = ft.stroke;
+                ctx.strokeText(ft.text, ft.x, ft.y);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            });
+
+            ctx.restore();
+        }
+
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+            lastTime = timestamp;
+
+            update(dt);
+            render();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        /* ==========================================================================
+           10. GESTIÓN DE HUD Y PANTALLAS DE INTERFAZ
+           ========================================================================== */
+        const hudEl = document.getElementById('hud');
+        const hudScoreEl = document.getElementById('hudScore');
+        const hudLevelEl = document.getElementById('hudLevel');
+        const hudComboEl = document.getElementById('hudCombo');
+        const hudCapacityTextEl = document.getElementById('hudCapacityText');
+        const hudCapacityFillEl = document.getElementById('hudCapacityFill');
+        const dangerVignetteEl = document.getElementById('dangerVignette');
+
+        function updateHUD() {
+            const modeCfg = MODES[selectedMode];
+            hudScoreEl.textContent = score.toLocaleString('es-ES');
+            hudLevelEl.textContent = level;
+            hudComboEl.textContent = `x${combo}`;
+
+            const count = bubbles.length;
+            const max = modeCfg.maxBubbles;
+            const ratio = Math.min(1, count / max);
+
+            hudCapacityTextEl.textContent = `${count}/${max}`;
+            hudCapacityFillEl.style.width = `${ratio * 100}%`;
+
+            // Alerta visual cuando la pantalla supera el 75% de saturación
+            if (ratio >= 0.75) {
+                hudCapacityFillEl.classList.add('warning');
+                dangerVignetteEl.classList.add('active');
+            } else {
+                hudCapacityFillEl.classList.remove('warning');
+                dangerVignetteEl.classList.remove('active');
+            }
+        }
+
+        function showOverlay(id) {
+            ['screenStart', 'screenPause', 'screenGameOver'].forEach(screenId => {
+                document.getElementById(screenId).classList.add('hidden');
+            });
+            if (id) {
+                document.getElementById(id).classList.remove('hidden');
+            }
+        }
+
+        function startNewGame() {
+            sound.init();
+            sound.playSelect();
+
+            if (gameOverTimeout) {
+                clearTimeout(gameOverTimeout);
+                gameOverTimeout = null;
+            }
+
+            score = 0;
+            level = 1;
+            combo = 1;
+            maxCombo = 1;
+            poppedCount = 0;
+            comboTimer = 0;
+            spawnTimer = 0;
+            shakeTime = 0;
+
+            bubbles = [];
+            selectedBubble = null;
+            mismatchPair = null;
+            particles = [];
+            shockwaves = [];
+            floatingTexts = [];
+
+            document.getElementById('errorFlash').classList.remove('active');
+
+            // Generar 2 parejas iniciales (4 burbujas) para empezar con jugabilidad inmediata
+            const pool = getActiveColorPool();
+            const colorA = pool[0];
+            const colorB = pool[1];
+            spawnBubble(colorA);
+            spawnBubble(colorA);
+            spawnBubble(colorB);
+            spawnBubble(colorB);
+
+            gameState = 'PLAYING';
+            showOverlay(null);
+            hudEl.classList.remove('hidden');
+            updateHUD();
+        }
+
+        function capitalizeColor(name) {
+            return name.charAt(0).toUpperCase() + name.slice(1);
+        }
+
+        function triggerWrongColorGameOver(first, second) {
+            gameState = 'MISMATCH_FREEZE';
+            mismatchPair = { first, second };
+            shakeTime = 0.55;
+            sound.playWrongColorBuzzer();
+
+            const flashEl = document.getElementById('errorFlash');
+            flashEl.classList.add('active');
+            setTimeout(() => flashEl.classList.remove('active'), 320);
+
+            floatingTexts.push({
+                x: (first.x + second.x) / 2,
+                y: Math.min(first.y, second.y) - 24,
+                vy: -25,
+                text: '¡COLOR INCORRECTO!',
+                color: '#ff3b5c',
+                stroke: '#120614',
+                alpha: 1,
+                scale: 1.25,
+                life: 0.9
+            });
+
+            gameOverTimeout = setTimeout(() => {
+                gameOverTimeout = null;
+                triggerGameOver('wrong_color', first.color.name, second.color.name);
+            }, 680);
+        }
+
+        function triggerGameOver(reason = 'saturated', color1 = '', color2 = '') {
+            gameState = 'GAMEOVER';
+            if (reason === 'saturated') {
+                sound.playGameOver();
+            }
+            dangerVignetteEl.classList.remove('active');
+            hudEl.classList.add('hidden');
+
+            const titleEl = document.getElementById('gameOverTitle');
+            const emojiEl = document.getElementById('gameOverEmoji');
+            const reasonEl = document.getElementById('gameOverReason');
+
+            if (reason === 'wrong_color') {
+                emojiEl.textContent = '❌🫧';
+                titleEl.textContent = '¡Color Incorrecto!';
+                reasonEl.textContent = `Tocaste ${capitalizeColor(color1)} y luego ${capitalizeColor(color2)}.`;
+                reasonEl.style.display = 'block';
+            } else {
+                emojiEl.textContent = '🫧💥';
+                titleEl.textContent = '¡Pantalla Llena!';
+                reasonEl.textContent = 'Se acumuló el máximo de burbujas en pantalla.';
+                reasonEl.style.display = 'block';
+            }
+
+            const isNewRecord = score > highScore;
+            if (isNewRecord) {
+                highScore = score;
+                localStorage.setItem('bubblePopHighScore', String(highScore));
+            }
+
+            document.getElementById('startHighScore').textContent = highScore.toLocaleString('es-ES');
+            document.getElementById('statFinalScore').textContent = score.toLocaleString('es-ES');
+            document.getElementById('statBestScore').textContent = highScore.toLocaleString('es-ES');
+            document.getElementById('statMaxCombo').textContent = `x${maxCombo}`;
+            document.getElementById('statPoppedLevel').textContent = `${poppedCount} / Nv.${level}`;
+            document.getElementById('newRecordBanner').style.display = isNewRecord ? 'block' : 'none';
+
+            showOverlay('screenGameOver');
+        }
+
+        function togglePause() {
+            if (gameState === 'PLAYING') {
+                gameState = 'PAUSED';
+                showOverlay('screenPause');
+            } else if (gameState === 'PAUSED') {
+                gameState = 'PLAYING';
+                lastTime = performance.now();
+                showOverlay(null);
+            }
+        }
+
+        function updateSoundButtons() {
+            const label = sound.enabled ? '🔊 Sonido: ACTIVADO' : '🔇 Sonido: DESACTIVADO';
+            document.getElementById('btnSoundToggle').textContent = label;
+            document.getElementById('btnPauseSound').textContent = label;
+        }
+
+        /* ==========================================================================
+           11. ENLACE DE CONTROLES DE INTERFAZ Y TECLADO
+           ========================================================================== */
+        document.getElementById('startHighScore').textContent = highScore.toLocaleString('es-ES');
+
+        // Selector de dificultad
+        document.querySelectorAll('#modeSelector .mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('#modeSelector .mode-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                selectedMode = btn.dataset.mode;
+                sound.playSelect();
+            });
+        });
+
+        // Botones Inicio
+        document.getElementById('btnPlay').addEventListener('click', startNewGame);
+        document.getElementById('btnSoundToggle').addEventListener('click', () => {
+            sound.enabled = !sound.enabled;
+            updateSoundButtons();
+            if (sound.enabled) sound.playSelect();
+        });
+
+        // Botones Pausa
+        document.getElementById('btnPause').addEventListener('click', togglePause);
+        document.getElementById('btnResume').addEventListener('click', togglePause);
+        document.getElementById('btnPauseSound').addEventListener('click', () => {
+            sound.enabled = !sound.enabled;
+            updateSoundButtons();
+            if (sound.enabled) sound.playSelect();
+        });
+        document.getElementById('btnRestartFromPause').addEventListener('click', startNewGame);
+        document.getElementById('btnQuitToMenu').addEventListener('click', () => {
+            gameState = 'START';
+            bubbles = [];
+            selectedBubble = null;
+            dangerVignetteEl.classList.remove('active');
+            hudEl.classList.add('hidden');
+            showOverlay('screenStart');
+        });
+
+        // Botones Game Over
+        document.getElementById('btnPlayAgain').addEventListener('click', startNewGame);
+        document.getElementById('btnGameOverMenu').addEventListener('click', () => {
+            gameState = 'START';
+            bubbles = [];
+            selectedBubble = null;
+            mismatchPair = null;
+            showOverlay('screenStart');
+        });
+
+        // Atajo de teclado para pausar
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'KeyP' || e.code === 'Escape') {
+                if (gameState === 'PLAYING' || gameState === 'PAUSED') {
+                    togglePause();
+                }
+            }
+        });
+
+        // Iniciar bucle de animación al cargar la ventana
+        window.addEventListener('load', () => {
+            requestAnimationFrame(gameLoop);
+        });
+    </script>
+</body>
+</html>
