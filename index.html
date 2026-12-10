@@ -839,7 +839,11 @@
             speedPerLevel: 0.09,   // aumento de velocidad por nivel
             maxSpeed: 1.45,        // tope de velocidad
             maxBubbles: 22,
-            startColors: 6
+            // Arranque didáctico: se empieza con 2 colores que salen en parejas
+            // y se añade un color nuevo cada 2 parejas reventadas (hasta 6).
+            startColors: 2,
+            poppedPerNewColor: 4,
+            introPopped: 10        // hasta aquí las burbujas salen casi siempre en parejas
         };
 
         /* ==========================================================================
@@ -880,6 +884,7 @@
         let spawnTimer = 0;
         let nextSpawnIn = 1;      // factor aleatorio de la próxima espera
         let popRefills = [];      // burbujas que saldrán tras reventar una pareja
+        let colorOrder = BUBBLE_COLORS.slice(); // orden al azar en que se van presentando los colores
 
         function randomSpawnFactor() {
             return 1 + (Math.random() * 2 - 1) * GAME.intervalJitter;
@@ -918,9 +923,9 @@
            ========================================================================== */
         function getActiveColorPool() {
             const modeCfg = GAME;
-            // Todos los colores disponibles desde el principio para tener variedad
-            const count = Math.min(BUBBLE_COLORS.length, modeCfg.startColors + Math.floor((level - 1) / 3));
-            return BUBBLE_COLORS.slice(0, count);
+            // Se empieza con pocos colores y se van añadiendo al reventar parejas
+            const count = Math.min(BUBBLE_COLORS.length, modeCfg.startColors + Math.floor(poppedCount / modeCfg.poppedPerNewColor));
+            return colorOrder.slice(0, count);
         }
 
         function chooseFairColor() {
@@ -940,7 +945,8 @@
 
             // A veces se completa un par existente para que siempre haya parejas posibles,
             // pero con menos frecuencia para que no salgan seguidas del mismo color
-            if (oddColors.length > 0 && Math.random() < 0.55) {
+            const pairChance = poppedCount < GAME.introPopped ? 1 : 0.55;
+            if (oddColors.length > 0 && Math.random() < pairChance) {
                 return oddColors[Math.floor(Math.random() * oddColors.length)];
             }
 
@@ -954,7 +960,12 @@
             // Tamaños variados: pequeñas rápidas (22px) hasta grandes (53px)
             const baseScale = Math.min(width, height) < 520 ? 0.85 : 1.0;
 
-            // Variedad de tamaños desde el principio: pequeñas, medianas y grandes
+            // Al empezar, tamaño mediano y cómodo para aprender
+            if (poppedCount < 6) {
+                return (34 + Math.random() * 6) * baseScale;
+            }
+
+            // Después, variedad de tamaños: pequeñas, medianas y grandes
             const roll = Math.random();
             let r;
             if (roll < 0.35) r = 22 + Math.random() * 6;       // Pequeña (más puntos y ágil)
@@ -1591,16 +1602,12 @@
 
             document.getElementById('errorFlash').classList.remove('active');
 
-            // Generar 2 parejas iniciales (4 burbujas) para empezar con jugabilidad inmediata
-            const pool = getActiveColorPool();
-            // Dos colores distintos elegidos al azar en cada partida
-            const shuffled = [...pool].sort(() => Math.random() - 0.5);
-            const colorA = shuffled[0];
-            const colorB = shuffled[1];
-            spawnBubble(colorA);
-            spawnBubble(colorA);
-            spawnBubble(colorB);
-            spawnBubble(colorB);
+            // Orden de colores al azar en cada partida
+            colorOrder = BUBBLE_COLORS.slice().sort(() => Math.random() - 0.5);
+
+            // Se empieza con una sola pareja del mismo color para que se entienda el objetivo
+            spawnBubble(colorOrder[0]);
+            spawnBubble(colorOrder[0]);
 
             gameState = 'PLAYING';
             showOverlay(null);
