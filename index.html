@@ -831,14 +831,15 @@
         // Un único ritmo para todos: empieza tranquilo y se acelera
         // a medida que el jugador explota burbujas (sube de nivel).
         const GAME = {
-            initialInterval: 1.60, // segundos entre burbujas al empezar
-            minInterval: 0.32,     // ritmo máximo en niveles altos
-            intervalDecay: 0.88,   // cada nivel aparecen ~12% más rápido
-            baseSpeed: 0.70,       // velocidad inicial (tranquila)
+            initialInterval: 1.60, // segundos (de media) entre burbujas al empezar
+            minInterval: 0.45,     // ritmo máximo en niveles altos
+            intervalJitter: 0.55,  // cada espera varía ±55% para que no sea predecible
+            intervalDecay: 0.90,   // cada nivel aparecen ~10% más rápido
+            baseSpeed: 0.80,       // velocidad inicial (tranquila)
             speedPerLevel: 0.09,   // aumento de velocidad por nivel
             maxSpeed: 1.45,        // tope de velocidad
             maxBubbles: 22,
-            startColors: 4
+            startColors: 6
         };
 
         /* ==========================================================================
@@ -877,6 +878,12 @@
         // Control de tiempo y generación
         let lastTime = 0;
         let spawnTimer = 0;
+        let nextSpawnIn = 1;      // factor aleatorio de la próxima espera
+        let popRefills = [];      // burbujas que saldrán tras reventar una pareja
+
+        function randomSpawnFactor() {
+            return 1 + (Math.random() * 2 - 1) * GAME.intervalJitter;
+        }
         let nextBubbleId = 1;
 
         /* ==========================================================================
@@ -911,7 +918,7 @@
            ========================================================================== */
         function getActiveColorPool() {
             const modeCfg = GAME;
-            // A medida que sube el nivel se desbloquean hasta los 6 colores
+            // Todos los colores disponibles desde el principio para tener variedad
             const count = Math.min(BUBBLE_COLORS.length, modeCfg.startColors + Math.floor((level - 1) / 3));
             return BUBBLE_COLORS.slice(0, count);
         }
@@ -931,34 +938,29 @@
             // Buscar colores que tengan número IMPAR de burbujas (para formar parejas)
             const oddColors = pool.filter(c => (counts.get(c.name) % 2) === 1);
 
-            // 75% de probabilidad de completar un par existente para evitar bloqueos injustos
-            if (oddColors.length > 0 && Math.random() < 0.75) {
+            // A veces se completa un par existente para que siempre haya parejas posibles,
+            // pero con menos frecuencia para que no salgan seguidas del mismo color
+            if (oddColors.length > 0 && Math.random() < 0.55) {
                 return oddColors[Math.floor(Math.random() * oddColors.length)];
             }
 
-            return pool[Math.floor(Math.random() * pool.length)];
+            // Si no, se elige un color distinto al de la última burbuja que salió
+            const lastColor = bubbles.length ? bubbles[bubbles.length - 1].color.name : null;
+            const options = pool.length > 1 ? pool.filter(c => c.name !== lastColor) : pool;
+            return options[Math.floor(Math.random() * options.length)];
         }
 
         function chooseProgressiveRadius() {
-            // Al principio tamaño estándar cómodo (34-40px)
-            // Conforme avanza el nivel aparecen burbujas grandes (hasta 52px) y pequeñas rápidas (hasta 22px)
+            // Tamaños variados: pequeñas rápidas (22px) hasta grandes (53px)
             const baseScale = Math.min(width, height) < 520 ? 0.85 : 1.0;
 
-            if (level === 1) {
-                return (35 + Math.random() * 7) * baseScale;
-            } else if (level <= 3) {
-                const sizes = [28, 36, 44];
-                const pick = sizes[Math.floor(Math.random() * sizes.length)];
-                return (pick + (Math.random() * 4 - 2)) * baseScale;
-            } else {
-                // Variedad completa: pequeñas, medianas y grandes
-                const roll = Math.random();
-                let r;
-                if (roll < 0.35) r = 22 + Math.random() * 6;       // Pequeña (más puntos y ágil)
-                else if (roll < 0.75) r = 33 + Math.random() * 8;  // Mediana
-                else r = 45 + Math.random() * 8;                   // Grande
-                return r * baseScale;
-            }
+            // Variedad de tamaños desde el principio: pequeñas, medianas y grandes
+            const roll = Math.random();
+            let r;
+            if (roll < 0.35) r = 22 + Math.random() * 6;       // Pequeña (más puntos y ágil)
+            else if (roll < 0.75) r = 33 + Math.random() * 8;  // Mediana
+            else r = 45 + Math.random() * 8;                   // Grande
+            return r * baseScale;
         }
 
         function spawnBubble(forcedColor = null) {
@@ -1108,6 +1110,13 @@
                 score += gained;
                 poppedCount += 2;
 
+                // Al reventar una pareja sale una burbuja nueva tras una espera aleatoria
+                // (desde el nivel 3, a veces dos)
+                const refills = (level >= 3 && Math.random() < 0.3) ? 2 : 1;
+                for (let k = 0; k < refills; k++) {
+                    popRefills.push(0.25 + Math.random() * 1.1);
+                }
+
                 // Subir de nivel cada 10 burbujas explotadas
                 const newLevel = Math.floor(poppedCount / 10) + 1;
                 if (newLevel > level) {
@@ -1186,13 +1195,23 @@
             );
 
             spawnTimer += dt;
-            if (spawnTimer >= currentInterval) {
+            if (spawnTimer >= nextSpawnIn * currentInterval) {
                 spawnTimer = 0;
+                nextSpawnIn = randomSpawnFactor();
                 spawnBubble();
 
                 // Desde el nivel 4 a veces aparecen 2 burbujas juntas, cada vez más a menudo
                 const doubleChance = level >= 4 ? Math.min(0.5, 0.15 + (level - 4) * 0.05) : 0;
                 if (Math.random() < doubleChance && bubbles.length < modeCfg.maxBubbles - 1) {
+                    spawnBubble();
+                }
+            }
+
+            // Burbujas de reposición programadas tras reventar una pareja
+            for (let i = popRefills.length - 1; i >= 0; i--) {
+                popRefills[i] -= dt;
+                if (popRefills[i] <= 0) {
+                    popRefills.splice(i, 1);
                     spawnBubble();
                 }
             }
@@ -1559,6 +1578,8 @@
             poppedCount = 0;
             comboTimer = 0;
             spawnTimer = 0;
+            nextSpawnIn = randomSpawnFactor();
+            popRefills = [];
             shakeTime = 0;
 
             bubbles = [];
@@ -1572,8 +1593,10 @@
 
             // Generar 2 parejas iniciales (4 burbujas) para empezar con jugabilidad inmediata
             const pool = getActiveColorPool();
-            const colorA = pool[0];
-            const colorB = pool[1];
+            // Dos colores distintos elegidos al azar en cada partida
+            const shuffled = [...pool].sort(() => Math.random() - 0.5);
+            const colorA = shuffled[0];
+            const colorB = shuffled[1];
             spawnBubble(colorA);
             spawnBubble(colorA);
             spawnBubble(colorB);
