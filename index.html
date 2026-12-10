@@ -406,6 +406,46 @@
             color: var(--gold);
         }
 
+        /* Selector de idioma */
+        .lang-selector {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin: 18px 0 8px;
+        }
+
+        .lang-btn {
+            background: rgba(255, 255, 255, 0.08);
+            border: 2px solid rgba(255, 255, 255, 0.18);
+            border-radius: 18px;
+            padding: 18px 10px;
+            color: #fff;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 18px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            transition: transform 0.12s, background 0.15s, border-color 0.15s;
+        }
+
+        .lang-btn .lang-flag {
+            font-size: 34px;
+            line-height: 1;
+        }
+
+        .lang-btn:hover {
+            background: rgba(255, 255, 255, 0.16);
+            transform: translateY(-2px);
+        }
+
+        .lang-btn.active {
+            border-color: var(--cyan);
+            box-shadow: 0 6px 16px rgba(6, 214, 160, 0.35);
+        }
+
         .tip-text {
             font-size: 12px;
             color: #93a3d1;
@@ -437,23 +477,23 @@
     <!-- HUD SUPERIOR -->
     <header class="hud hidden" id="hud">
         <div class="hud-pill">
-            <span class="hud-label">Puntos</span>
+            <span class="hud-label" data-i18n="hudScore">Puntos</span>
             <span class="hud-value gold" id="hudScore">0</span>
         </div>
 
         <div class="hud-pill">
-            <span class="hud-label">Nivel</span>
+            <span class="hud-label" data-i18n="hudLevel">Nivel</span>
             <span class="hud-value" id="hudLevel">1</span>
         </div>
 
         <div class="hud-pill">
-            <span class="hud-label">Combo</span>
+            <span class="hud-label" data-i18n="hudCombo">Combo</span>
             <span class="hud-value combo" id="hudCombo">x1</span>
         </div>
 
         <div class="hud-pill capacity-wrapper">
             <div class="capacity-header">
-                <span class="hud-label">Burbujas</span>
+                <span class="hud-label" data-i18n="hudBubbles">Burbujas</span>
                 <span class="hud-label" id="hudCapacityText">0/22</span>
             </div>
             <div class="capacity-bar-bg">
@@ -461,49 +501,62 @@
             </div>
         </div>
 
-        <button class="btn-icon" id="btnPause" title="Pausar juego (P)">II</button>
+        <button class="btn-icon" id="btnPause" data-i18n-title="pauseTitle" aria-label="Pausar juego (P)" title="Pausar juego (P)">II</button>
     </header>
 
     <!-- LIENZO INTERACTIVO -->
     <canvas id="gameCanvas"></canvas>
 
+    <!-- PANTALLA DE IDIOMA (PRIMERA INTERFAZ) -->
+    <section class="overlay" id="screenLanguage">
+        <div class="card" style="max-width: 380px;">
+            <h1 class="logo-title">Bubble Pop!</h1>
+            <h2 style="font-size: 24px; margin-top: 8px;">Idioma · Language</h2>
+            <div class="lang-selector">
+                <button class="lang-btn" data-lang="es"><span class="lang-flag">🇪🇸</span>Español</button>
+                <button class="lang-btn" data-lang="en"><span class="lang-flag">🇬🇧</span>English</button>
+            </div>
+        </div>
+    </section>
+
     <!-- PANTALLA DE INICIO -->
-    <section class="overlay" id="screenStart">
+    <section class="overlay hidden" id="screenStart">
         <div class="card">
             <h1 class="logo-title">Bubble Pop!</h1>
-            <p class="subtitle">
+            <p class="subtitle" data-i18n-html="startSubtitle">
                 Toca <strong>dos burbujas seguidas del mismo color</strong> para hacerlas explotar. ¡Cuidado! Si tocas un color distinto, <strong>pierdes al instante</strong>.
             </p>
 
             <div class="record-badge">
-                <span>🏆 Récord:</span>
+                <span data-i18n="record">🏆 Récord:</span>
                 <span id="startHighScore">0</span>
             </div>
 
-            <div class="mode-label">Elige el ritmo de juego</div>
+            <div class="mode-label" data-i18n="chooseMode">Elige el ritmo de juego</div>
             <div class="mode-selector" id="modeSelector">
-                <button class="mode-btn" data-mode="relaxed">Relajado</button>
-                <button class="mode-btn active" data-mode="arcade">Arcade</button>
-                <button class="mode-btn" data-mode="frenzy">Frenesí</button>
+                <button class="mode-btn" data-mode="relaxed" data-i18n="modeRelaxed">Relajado</button>
+                <button class="mode-btn active" data-mode="arcade" data-i18n="modeArcade">Arcade</button>
+                <button class="mode-btn" data-mode="frenzy" data-i18n="modeFrenzy">Frenesí</button>
             </div>
 
-            <button class="btn-primary" id="btnPlay">¡JUGAR AHORA!</button>
+            <button class="btn-primary" id="btnPlay" data-i18n="play">¡JUGAR AHORA!</button>
             <button class="btn-secondary" id="btnSoundToggle">🔊 Sonido: ACTIVADO</button>
+            <button class="btn-secondary" id="btnChangeLanguage" data-i18n="changeLanguage">🌐 Idioma: Español</button>
 
-            <p class="tip-text">Consejo: ¡Encadena parejas rápidas para multiplicar tu combo!</p>
+            <p class="tip-text" data-i18n="tip">Consejo: ¡Encadena parejas rápidas para multiplicar tu combo!</p>
         </div>
     </section>
 
     <!-- PANTALLA DE PAUSA -->
     <section class="overlay hidden" id="screenPause">
         <div class="card" style="max-width: 360px;">
-            <h2 style="font-size: 30px; margin-bottom: 10px;">Juego en Pausa</h2>
-            <p class="subtitle">Tómate un respiro antes de seguir explotando burbujas.</p>
+            <h2 style="font-size: 30px; margin-bottom: 10px;" data-i18n="pausedTitle">Juego en Pausa</h2>
+            <p class="subtitle" data-i18n="pausedSubtitle">Tómate un respiro antes de seguir explotando burbujas.</p>
 
-            <button class="btn-primary" id="btnResume">▶ Continuar</button>
+            <button class="btn-primary" id="btnResume" data-i18n="resume">▶ Continuar</button>
             <button class="btn-secondary" id="btnPauseSound">🔊 Sonido: ACTIVADO</button>
-            <button class="btn-secondary" id="btnRestartFromPause">↻ Reiniciar Partida</button>
-            <button class="btn-secondary" id="btnQuitToMenu">⌂ Menú Principal</button>
+            <button class="btn-secondary" id="btnRestartFromPause" data-i18n="restart">↻ Reiniciar Partida</button>
+            <button class="btn-secondary" id="btnQuitToMenu" data-i18n="mainMenu">⌂ Menú Principal</button>
         </div>
     </section>
 
@@ -513,35 +566,143 @@
             <div id="gameOverEmoji" style="font-size: 40px; margin-bottom: 4px;">🫧💥</div>
             <h2 id="gameOverTitle" style="font-size: 30px; color: #ff6b9d; margin-bottom: 6px;">¡Pantalla Llena!</h2>
             <p class="subtitle" id="gameOverReason" style="color: #ffb3c1; font-weight: 600; margin-bottom: 10px;"></p>
-            <p class="subtitle" id="newRecordBanner" style="color: #ffd166; font-weight: 700; display: none;">
+            <p class="subtitle" id="newRecordBanner" data-i18n="newRecord" style="color: #ffd166; font-weight: 700; display: none;">
                 ★ ¡NUEVO RÉCORD PERSONAL! ★
             </p>
 
             <div class="stats-grid">
                 <div class="stat-box">
-                    <div class="stat-label">Puntuación Final</div>
+                    <div class="stat-label" data-i18n="statFinal">Puntuación Final</div>
                     <div class="stat-val highlight" id="statFinalScore">0</div>
                 </div>
                 <div class="stat-box">
-                    <div class="stat-label">Mejor Récord</div>
+                    <div class="stat-label" data-i18n="statBest">Mejor Récord</div>
                     <div class="stat-val" id="statBestScore">0</div>
                 </div>
                 <div class="stat-box">
-                    <div class="stat-label">Máximo Combo</div>
+                    <div class="stat-label" data-i18n="statMaxCombo">Máximo Combo</div>
                     <div class="stat-val" id="statMaxCombo">x1</div>
                 </div>
                 <div class="stat-box">
-                    <div class="stat-label">Burbujas / Nivel</div>
+                    <div class="stat-label" data-i18n="statPoppedLevel">Burbujas / Nivel</div>
                     <div class="stat-val" id="statPoppedLevel">0 / Nv.1</div>
                 </div>
             </div>
 
-            <button class="btn-primary" id="btnPlayAgain">↻ Jugar de Nuevo</button>
-            <button class="btn-secondary" id="btnGameOverMenu">⌂ Menú Principal</button>
+            <button class="btn-primary" id="btnPlayAgain" data-i18n="playAgain">↻ Jugar de Nuevo</button>
+            <button class="btn-secondary" id="btnGameOverMenu" data-i18n="mainMenu">⌂ Menú Principal</button>
         </div>
     </section>
 
     <script>
+        /* ==========================================================================
+           0. IDIOMAS (ESPAÑOL / ENGLISH)
+           ========================================================================== */
+        const I18N = {
+            es: {
+                pageTitle: 'Bubble Pop! - Juego Arcade',
+                hudScore: 'Puntos',
+                hudLevel: 'Nivel',
+                hudCombo: 'Combo',
+                hudBubbles: 'Burbujas',
+                pauseTitle: 'Pausar juego (P)',
+                startSubtitle: 'Toca <strong>dos burbujas seguidas del mismo color</strong> para hacerlas explotar. ¡Cuidado! Si tocas un color distinto, <strong>pierdes al instante</strong>.',
+                record: '🏆 Récord:',
+                chooseMode: 'Elige el ritmo de juego',
+                modeRelaxed: 'Relajado',
+                modeArcade: 'Arcade',
+                modeFrenzy: 'Frenesí',
+                play: '¡JUGAR AHORA!',
+                soundOn: '🔊 Sonido: ACTIVADO',
+                soundOff: '🔇 Sonido: DESACTIVADO',
+                changeLanguage: '🌐 Idioma: Español',
+                tip: 'Consejo: ¡Encadena parejas rápidas para multiplicar tu combo!',
+                pausedTitle: 'Juego en Pausa',
+                pausedSubtitle: 'Tómate un respiro antes de seguir explotando burbujas.',
+                resume: '▶ Continuar',
+                restart: '↻ Reiniciar Partida',
+                mainMenu: '⌂ Menú Principal',
+                newRecord: '★ ¡NUEVO RÉCORD PERSONAL! ★',
+                statFinal: 'Puntuación Final',
+                statBest: 'Mejor Récord',
+                statMaxCombo: 'Máximo Combo',
+                statPoppedLevel: 'Burbujas / Nivel',
+                levelShort: 'Nv.',
+                playAgain: '↻ Jugar de Nuevo',
+                levelUp: '¡NIVEL {level}!',
+                wrongColorFloating: '¡COLOR INCORRECTO!',
+                wrongColorTitle: '¡Color Incorrecto!',
+                wrongColorReason: 'Tocaste {c1} y luego {c2}.',
+                saturatedTitle: '¡Pantalla Llena!',
+                saturatedReason: 'Se acumuló el máximo de burbujas en pantalla.',
+                colors: { rosa: 'Rosa', turquesa: 'Turquesa', dorado: 'Dorado', celeste: 'Celeste', violeta: 'Violeta', naranja: 'Naranja' }
+            },
+            en: {
+                pageTitle: 'Bubble Pop! - Arcade Game',
+                hudScore: 'Score',
+                hudLevel: 'Level',
+                hudCombo: 'Combo',
+                hudBubbles: 'Bubbles',
+                pauseTitle: 'Pause game (P)',
+                startSubtitle: 'Tap <strong>two bubbles of the same color in a row</strong> to pop them. Careful! If you tap a different color, <strong>you lose instantly</strong>.',
+                record: '🏆 Best:',
+                chooseMode: 'Choose your pace',
+                modeRelaxed: 'Relaxed',
+                modeArcade: 'Arcade',
+                modeFrenzy: 'Frenzy',
+                play: 'PLAY NOW!',
+                soundOn: '🔊 Sound: ON',
+                soundOff: '🔇 Sound: OFF',
+                changeLanguage: '🌐 Language: English',
+                tip: 'Tip: Chain quick pairs to multiply your combo!',
+                pausedTitle: 'Game Paused',
+                pausedSubtitle: 'Take a breather before popping more bubbles.',
+                resume: '▶ Resume',
+                restart: '↻ Restart Game',
+                mainMenu: '⌂ Main Menu',
+                newRecord: '★ NEW PERSONAL BEST! ★',
+                statFinal: 'Final Score',
+                statBest: 'Best Score',
+                statMaxCombo: 'Max Combo',
+                statPoppedLevel: 'Bubbles / Level',
+                levelShort: 'Lv.',
+                playAgain: '↻ Play Again',
+                levelUp: 'LEVEL {level}!',
+                wrongColorFloating: 'WRONG COLOR!',
+                wrongColorTitle: 'Wrong Color!',
+                wrongColorReason: 'You tapped {c1} and then {c2}.',
+                saturatedTitle: 'Screen Full!',
+                saturatedReason: 'The screen reached the maximum number of bubbles.',
+                colors: { rosa: 'Pink', turquesa: 'Turquoise', dorado: 'Gold', celeste: 'Blue', violeta: 'Purple', naranja: 'Orange' }
+            }
+        };
+
+        const LOCALES = { es: 'es-ES', en: 'en-US' };
+
+        function loadSavedLanguage() {
+            try {
+                const saved = localStorage.getItem('bubblePopLang');
+                if (saved && I18N[saved]) return saved;
+            } catch (e) { /* localStorage no disponible */ }
+            return 'es';
+        }
+
+        let currentLang = loadSavedLanguage();
+
+        // Traduce una clave y sustituye parámetros como {level}
+        function t(key, params = {}) {
+            const dict = I18N[currentLang] || I18N.es;
+            let text = dict[key] ?? I18N.es[key] ?? key;
+            Object.keys(params).forEach(p => {
+                text = text.replace(`{${p}}`, params[p]);
+            });
+            return text;
+        }
+
+        function formatNumber(n) {
+            return n.toLocaleString(LOCALES[currentLang] || 'es-ES');
+        }
+
         /* ==========================================================================
            1. MOTOR DE SONIDO SINTETIZADO (WEB AUDIO API - POP! REALISTA)
            ========================================================================== */
@@ -1028,7 +1189,7 @@
                         x: width / 2,
                         y: height * 0.28,
                         vy: -40,
-                        text: `¡NIVEL ${level}!`,
+                        text: t('levelUp', { level }),
                         color: '#ffd166',
                         stroke: '#1b263b',
                         alpha: 1,
@@ -1423,7 +1584,7 @@
 
         function updateHUD() {
             const modeCfg = MODES[selectedMode];
-            hudScoreEl.textContent = score.toLocaleString('es-ES');
+            hudScoreEl.textContent = formatNumber(score);
             hudLevelEl.textContent = level;
             hudComboEl.textContent = `x${combo}`;
 
@@ -1445,7 +1606,7 @@
         }
 
         function showOverlay(id) {
-            ['screenStart', 'screenPause', 'screenGameOver'].forEach(screenId => {
+            ['screenLanguage', 'screenStart', 'screenPause', 'screenGameOver'].forEach(screenId => {
                 document.getElementById(screenId).classList.add('hidden');
             });
             if (id) {
@@ -1495,8 +1656,9 @@
             updateHUD();
         }
 
-        function capitalizeColor(name) {
-            return name.charAt(0).toUpperCase() + name.slice(1);
+        function colorLabel(name) {
+            const colors = t('colors');
+            return (colors && colors[name]) || (name.charAt(0).toUpperCase() + name.slice(1));
         }
 
         function triggerWrongColorGameOver(first, second) {
@@ -1513,7 +1675,7 @@
                 x: (first.x + second.x) / 2,
                 y: Math.min(first.y, second.y) - 24,
                 vy: -25,
-                text: '¡COLOR INCORRECTO!',
+                text: t('wrongColorFloating'),
                 color: '#ff3b5c',
                 stroke: '#120614',
                 alpha: 1,
@@ -1541,13 +1703,13 @@
 
             if (reason === 'wrong_color') {
                 emojiEl.textContent = '❌🫧';
-                titleEl.textContent = '¡Color Incorrecto!';
-                reasonEl.textContent = `Tocaste ${capitalizeColor(color1)} y luego ${capitalizeColor(color2)}.`;
+                titleEl.textContent = t('wrongColorTitle');
+                reasonEl.textContent = t('wrongColorReason', { c1: colorLabel(color1), c2: colorLabel(color2) });
                 reasonEl.style.display = 'block';
             } else {
                 emojiEl.textContent = '🫧💥';
-                titleEl.textContent = '¡Pantalla Llena!';
-                reasonEl.textContent = 'Se acumuló el máximo de burbujas en pantalla.';
+                titleEl.textContent = t('saturatedTitle');
+                reasonEl.textContent = t('saturatedReason');
                 reasonEl.style.display = 'block';
             }
 
@@ -1557,11 +1719,11 @@
                 localStorage.setItem('bubblePopHighScore', String(highScore));
             }
 
-            document.getElementById('startHighScore').textContent = highScore.toLocaleString('es-ES');
-            document.getElementById('statFinalScore').textContent = score.toLocaleString('es-ES');
-            document.getElementById('statBestScore').textContent = highScore.toLocaleString('es-ES');
+            document.getElementById('startHighScore').textContent = formatNumber(highScore);
+            document.getElementById('statFinalScore').textContent = formatNumber(score);
+            document.getElementById('statBestScore').textContent = formatNumber(highScore);
             document.getElementById('statMaxCombo').textContent = `x${maxCombo}`;
-            document.getElementById('statPoppedLevel').textContent = `${poppedCount} / Nv.${level}`;
+            document.getElementById('statPoppedLevel').textContent = `${poppedCount} / ${t('levelShort')}${level}`;
             document.getElementById('newRecordBanner').style.display = isNewRecord ? 'block' : 'none';
 
             showOverlay('screenGameOver');
@@ -1579,15 +1741,61 @@
         }
 
         function updateSoundButtons() {
-            const label = sound.enabled ? '🔊 Sonido: ACTIVADO' : '🔇 Sonido: DESACTIVADO';
+            const label = sound.enabled ? t('soundOn') : t('soundOff');
             document.getElementById('btnSoundToggle').textContent = label;
             document.getElementById('btnPauseSound').textContent = label;
+        }
+
+        // Aplica el idioma actual a todos los textos de la interfaz
+        function applyLanguage() {
+            document.documentElement.lang = currentLang;
+            document.title = t('pageTitle');
+
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                el.textContent = t(el.dataset.i18n);
+            });
+            document.querySelectorAll('[data-i18n-html]').forEach(el => {
+                el.innerHTML = t(el.dataset.i18nHtml);
+            });
+            document.querySelectorAll('[data-i18n-title]').forEach(el => {
+                el.title = t(el.dataset.i18nTitle);
+                el.setAttribute('aria-label', t(el.dataset.i18nTitle));
+            });
+            document.querySelectorAll('#screenLanguage .lang-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.lang === currentLang);
+            });
+
+            updateSoundButtons();
+            document.getElementById('startHighScore').textContent = formatNumber(highScore);
+        }
+
+        function setLanguage(lang) {
+            if (!I18N[lang]) return;
+            currentLang = lang;
+            try {
+                localStorage.setItem('bubblePopLang', lang);
+            } catch (e) { /* localStorage no disponible */ }
+            applyLanguage();
         }
 
         /* ==========================================================================
            11. ENLACE DE CONTROLES DE INTERFAZ Y TECLADO
            ========================================================================== */
-        document.getElementById('startHighScore').textContent = highScore.toLocaleString('es-ES');
+        applyLanguage();
+
+        // Pantalla de idioma: al elegir, se guarda y se pasa al menú principal
+        document.querySelectorAll('#screenLanguage .lang-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                setLanguage(btn.dataset.lang);
+                sound.playSelect();
+                showOverlay('screenStart');
+            });
+        });
+
+        document.getElementById('btnChangeLanguage').addEventListener('click', () => {
+            sound.playSelect();
+            showOverlay('screenLanguage');
+        });
 
         // Selector de dificultad
         document.querySelectorAll('#modeSelector .mode-btn').forEach(btn => {
