@@ -287,48 +287,6 @@
             margin-bottom: 20px;
         }
 
-        /* Selector de Dificultad */
-        .mode-label {
-            font-size: 12px;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            color: var(--text-muted);
-            margin-bottom: 8px;
-        }
-
-        .mode-selector {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 8px;
-            margin-bottom: 22px;
-        }
-
-        .mode-btn {
-            background: rgba(255, 255, 255, 0.08);
-            border: 2px solid rgba(255, 255, 255, 0.15);
-            border-radius: 14px;
-            padding: 10px 6px;
-            color: var(--text-muted);
-            font-family: 'Fredoka', sans-serif;
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
-
-        .mode-btn:hover {
-            background: rgba(255, 255, 255, 0.15);
-            color: #fff;
-        }
-
-        .mode-btn.active {
-            background: linear-gradient(135deg, #06d6a0 0%, #118ab2 100%);
-            border-color: #ffffff;
-            color: #ffffff;
-            box-shadow: 0 6px 16px rgba(6, 214, 160, 0.35);
-            transform: translateY(-2px);
-        }
-
         /* Botones principales */
         .btn-primary {
             width: 100%;
@@ -532,13 +490,6 @@
                 <span id="startHighScore">0</span>
             </div>
 
-            <div class="mode-label" data-i18n="chooseMode">Elige el ritmo de juego</div>
-            <div class="mode-selector" id="modeSelector">
-                <button class="mode-btn" data-mode="relaxed" data-i18n="modeRelaxed">Relajado</button>
-                <button class="mode-btn active" data-mode="arcade" data-i18n="modeArcade">Arcade</button>
-                <button class="mode-btn" data-mode="frenzy" data-i18n="modeFrenzy">Frenesí</button>
-            </div>
-
             <button class="btn-primary" id="btnPlay" data-i18n="play">¡JUGAR AHORA!</button>
             <button class="btn-secondary" id="btnSoundToggle">🔊 Sonido: ACTIVADO</button>
             <button class="btn-secondary" id="btnChangeLanguage" data-i18n="changeLanguage">🌐 Idioma: Español</button>
@@ -608,10 +559,6 @@
                 pauseTitle: 'Pausar juego (P)',
                 startSubtitle: 'Toca <strong>dos burbujas seguidas del mismo color</strong> para hacerlas explotar. ¡Cuidado! Si tocas un color distinto, <strong>pierdes al instante</strong>.',
                 record: '🏆 Récord:',
-                chooseMode: 'Elige el ritmo de juego',
-                modeRelaxed: 'Relajado',
-                modeArcade: 'Arcade',
-                modeFrenzy: 'Frenesí',
                 play: '¡JUGAR AHORA!',
                 soundOn: '🔊 Sonido: ACTIVADO',
                 soundOff: '🔇 Sonido: DESACTIVADO',
@@ -646,10 +593,6 @@
                 pauseTitle: 'Pause game (P)',
                 startSubtitle: 'Tap <strong>two bubbles of the same color in a row</strong> to pop them. Careful! If you tap a different color, <strong>you lose instantly</strong>.',
                 record: '🏆 Best:',
-                chooseMode: 'Choose your pace',
-                modeRelaxed: 'Relaxed',
-                modeArcade: 'Arcade',
-                modeFrenzy: 'Frenzy',
                 play: 'PLAY NOW!',
                 soundOn: '🔊 Sound: ON',
                 soundOff: '🔇 Sound: OFF',
@@ -885,31 +828,17 @@
             { name: 'naranja',  main: '#ff7b00', light: '#ffd4ab', dark: '#8f4300', glow: 'rgba(255, 123, 0, 0.7)' }
         ];
 
-        const MODES = {
-            relaxed: {
-                label: 'Relajado',
-                initialInterval: 1.55,
-                minInterval: 0.65,
-                speedMult: 0.75,
-                maxBubbles: 24,
-                startColors: 4
-            },
-            arcade: {
-                label: 'Arcade',
-                initialInterval: 1.20,
-                minInterval: 0.42,
-                speedMult: 1.0,
-                maxBubbles: 22,
-                startColors: 4
-            },
-            frenzy: {
-                label: 'Frenesí',
-                initialInterval: 0.85,
-                minInterval: 0.30,
-                speedMult: 1.32,
-                maxBubbles: 20,
-                startColors: 5
-            }
+        // Un único ritmo para todos: empieza tranquilo y se acelera
+        // a medida que el jugador explota burbujas (sube de nivel).
+        const GAME = {
+            initialInterval: 1.60, // segundos entre burbujas al empezar
+            minInterval: 0.32,     // ritmo máximo en niveles altos
+            intervalDecay: 0.88,   // cada nivel aparecen ~12% más rápido
+            baseSpeed: 0.70,       // velocidad inicial (tranquila)
+            speedPerLevel: 0.09,   // aumento de velocidad por nivel
+            maxSpeed: 1.45,        // tope de velocidad
+            maxBubbles: 22,
+            startColors: 4
         };
 
         /* ==========================================================================
@@ -923,7 +852,6 @@
         let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
         let gameState = 'START'; // START, PLAYING, PAUSED, GAMEOVER
-        let selectedMode = 'arcade';
         let highScore = parseInt(localStorage.getItem('bubblePopHighScore') || '0', 10);
 
         // Estadísticas de partida
@@ -982,7 +910,7 @@
            5. GENERACIÓN JUSTA Y PROGRESIVA DE BURBUJAS
            ========================================================================== */
         function getActiveColorPool() {
-            const modeCfg = MODES[selectedMode];
+            const modeCfg = GAME;
             // A medida que sube el nivel se desbloquean hasta los 6 colores
             const count = Math.min(BUBBLE_COLORS.length, modeCfg.startColors + Math.floor((level - 1) / 3));
             return BUBBLE_COLORS.slice(0, count);
@@ -1034,7 +962,7 @@
         }
 
         function spawnBubble(forcedColor = null) {
-            const modeCfg = MODES[selectedMode];
+            const modeCfg = GAME;
             if (bubbles.length >= modeCfg.maxBubbles) return;
 
             const radius = chooseProgressiveRadius();
@@ -1058,9 +986,9 @@
             }
 
             // Velocidad progresiva según nivel y tamaño (las pequeñas se mueven algo más rápido)
-            const levelSpeedFactor = 1 + (level - 1) * 0.11;
+            const levelSpeed = Math.min(modeCfg.maxSpeed, modeCfg.baseSpeed + (level - 1) * modeCfg.speedPerLevel);
             const sizeSpeedFactor = 36 / radius;
-            const baseSpeed = (38 + Math.random() * 26) * modeCfg.speedMult * levelSpeedFactor * Math.min(sizeSpeedFactor, 1.35);
+            const baseSpeed = (38 + Math.random() * 26) * levelSpeed * Math.min(sizeSpeedFactor, 1.35);
             const angle = Math.random() * Math.PI * 2;
 
             bubbles.push({
@@ -1240,7 +1168,7 @@
 
             if (gameState !== 'PLAYING') return;
 
-            const modeCfg = MODES[selectedMode];
+            const modeCfg = GAME;
 
             // Temporizador de combo
             if (comboTimer > 0) {
@@ -1254,7 +1182,7 @@
             // Generación progresiva de nuevas burbujas
             const currentInterval = Math.max(
                 modeCfg.minInterval,
-                modeCfg.initialInterval * Math.pow(0.91, level - 1)
+                modeCfg.initialInterval * Math.pow(modeCfg.intervalDecay, level - 1)
             );
 
             spawnTimer += dt;
@@ -1262,8 +1190,9 @@
                 spawnTimer = 0;
                 spawnBubble();
 
-                // En niveles altos (Nv. 4+) ocasionalmente aparecen 2 burbujas juntas
-                if (level >= 4 && Math.random() < 0.25 && bubbles.length < modeCfg.maxBubbles - 1) {
+                // Desde el nivel 4 a veces aparecen 2 burbujas juntas, cada vez más a menudo
+                const doubleChance = level >= 4 ? Math.min(0.5, 0.15 + (level - 4) * 0.05) : 0;
+                if (Math.random() < doubleChance && bubbles.length < modeCfg.maxBubbles - 1) {
                     spawnBubble();
                 }
             }
@@ -1583,7 +1512,7 @@
         const dangerVignetteEl = document.getElementById('dangerVignette');
 
         function updateHUD() {
-            const modeCfg = MODES[selectedMode];
+            const modeCfg = GAME;
             hudScoreEl.textContent = formatNumber(score);
             hudLevelEl.textContent = level;
             hudComboEl.textContent = `x${combo}`;
@@ -1797,15 +1726,6 @@
             showOverlay('screenLanguage');
         });
 
-        // Selector de dificultad
-        document.querySelectorAll('#modeSelector .mode-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                document.querySelectorAll('#modeSelector .mode-btn').forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-                selectedMode = btn.dataset.mode;
-                sound.playSelect();
-            });
-        });
 
         // Botones Inicio
         document.getElementById('btnPlay').addEventListener('click', startNewGame);
