@@ -1210,11 +1210,24 @@
             }
 
             // Llamado en cada fotograma: decide si suena, el estilo y programa las notas
-            update(shouldPlay, lvl, muffled) {
+            update(shouldPlay, lvl, muffled, inMenu = false) {
                 const on = shouldPlay && this.enabled && this.sound.enabled;
-                if (on && !this.playing) this.start();
+                if (on && !this.playing) this.start(lvl);
                 if (!on && this.playing) this.stop();
                 if (!this.playing) return;
+
+                // En los menús, de vez en cuando suena una burbuja reventando, muy suave
+                if (inMenu) {
+                    if (this.nextMenuPop === undefined || this.nextMenuPop < this.ctx.currentTime - 1) {
+                        this.nextMenuPop = this.ctx.currentTime + 1 + Math.random() * 2;
+                    }
+                    while (this.nextMenuPop < this.ctx.currentTime + 0.2) {
+                        this.softPop(this.nextMenuPop);
+                        // A veces dos seguidas, como una pareja
+                        if (Math.random() < 0.35) this.softPop(this.nextMenuPop + 0.14 + Math.random() * 0.1);
+                        this.nextMenuPop += 1.4 + Math.random() * 2.8;
+                    }
+                }
 
                 this.wantedTier = MusicEngine.tierForLevel(lvl);
                 if (muffled !== this.muffled) {
@@ -1235,13 +1248,13 @@
                 }
             }
 
-            start() {
+            start(lvl = 1) {
                 this.setup();
                 const now = this.ctx.currentTime;
                 this.playing = true;
                 this.step = 0;
                 this.bar = 0;
-                this.tier = MusicEngine.tierForLevel(level);
+                this.tier = MusicEngine.tierForLevel(lvl);
                 this.nextTime = now + 0.08;
                 this.master.gain.cancelScheduledValues(now);
                 this.master.gain.setValueAtTime(this.master.gain.value, now);
@@ -1271,6 +1284,25 @@
                 g.connect(this.filter);
                 osc.start(t);
                 osc.stop(t + dur + 0.05);
+            }
+
+            // Burbuja reventando muy suave (para el fondo de los menús)
+            softPop(t) {
+                const ctx = this.ctx;
+                const osc = ctx.createOscillator();
+                const g = ctx.createGain();
+                const base = 260 + Math.random() * 160;
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(base, t);
+                osc.frequency.exponentialRampToValueAtTime(base * 3.2, t + 0.06);
+                osc.frequency.exponentialRampToValueAtTime(base * 1.2, t + 0.11);
+                g.gain.setValueAtTime(0.0001, t);
+                g.gain.linearRampToValueAtTime(0.16, t + 0.008);
+                g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+                osc.connect(g);
+                g.connect(this.filter);
+                osc.start(t);
+                osc.stop(t + 0.15);
             }
 
             kick(t, vol) {
@@ -1353,6 +1385,18 @@
         }
 
         const music = new MusicEngine(sound);
+
+        // El audio se desbloquea con el primer toque o tecla del usuario
+        let audioUnlocked = false;
+        function unlockAudio() {
+            if (audioUnlocked) return;
+            audioUnlocked = true;
+            sound.init();
+            window.removeEventListener('pointerdown', unlockAudio, true);
+            window.removeEventListener('keydown', unlockAudio, true);
+        }
+        window.addEventListener('pointerdown', unlockAudio, true);
+        window.addEventListener('keydown', unlockAudio, true);
 
         /* ==========================================================================
            2. PALETA DE COLORES VIBRANTES Y CONFIGURACIÓN DE MODOS
@@ -2803,7 +2847,15 @@
             update(dt);
             render();
             renderSpecialsPreviews(dt);
-            music.update(gameState === 'PLAYING', level, freezeTimer > 0 || slowTimer > 0);
+            // En el juego suena según el nivel; en los menús, el estilo tranquilo con burbujas suaves
+            // (los navegadores solo dejan sonar audio después del primer toque)
+            const inMenu = gameState === 'START';
+            music.update(
+                gameState === 'PLAYING' || (inMenu && audioUnlocked),
+                inMenu ? 1 : level,
+                !inMenu && (freezeTimer > 0 || slowTimer > 0),
+                inMenu
+            );
 
             requestAnimationFrame(gameLoop);
         }
