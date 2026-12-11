@@ -657,7 +657,7 @@
                 slowMo: '¡MÁS LENTO!',
                 comboUp: '¡COMBO x{n}!',
                 clockFail: '¡+{n} BURBUJAS!',
-                goldenHint: '⭐ ¡Golden Bubble! Tócala una vez y ganas 500 puntos',
+                goldenHint: '⭐ ¡Golden Bubbles! Revienta las dos y ganas 500 puntos',
                 levelUp: '¡NIVEL {level}!',
                 wrongColorFloating: '¡COLOR INCORRECTO!',
                 wrongColorTitle: '¡Color Incorrecto!',
@@ -703,7 +703,7 @@
                 slowMo: 'SLOW MOTION!',
                 comboUp: 'COMBO x{n}!',
                 clockFail: '+{n} BUBBLES!',
-                goldenHint: '⭐ Golden Bubble! Tap it once to win 500 points',
+                goldenHint: '⭐ Golden Bubbles! Pop both to win 500 points',
                 levelUp: 'LEVEL {level}!',
                 wrongColorFloating: 'WRONG COLOR!',
                 wrongColorTitle: 'Wrong Color!',
@@ -1085,12 +1085,12 @@
             clockSlowDuration: 2,   // segundos de cámara lenta (y sin burbujas nuevas) al reventarlas a tiempo
             clockSlowFactor: 0.35,  // velocidad de las burbujas durante la cámara lenta
             pairsPerMultiplier: 3,  // cada 3 parejas seguidas el multiplicador sube (x2, x3...)
-            // Golden Bubble: una sola burbuja dorada que se revienta con un toque
+            // Golden Bubble: una pareja dorada que da 500 puntos al reventarla
             goldenPoppedToStart: 20, // no sale hasta haber reventado 20 burbujas (nivel 3)
             goldenMinWait: 30,
             goldenMaxWait: 50,
             goldenPoints: 500,
-            goldenLifetime: 6,       // segundos que dura en pantalla antes de desaparecer
+            goldenLifetime: 7,       // segundos que dura la pareja en pantalla antes de desaparecer
             // Arranque didáctico: se empieza con 2 colores que salen en parejas
             // y se añade un color nuevo cada 2 parejas reventadas (hasta 6).
             startColors: 2,
@@ -1218,27 +1218,26 @@
             return GAME.goldenMinWait + Math.random() * (GAME.goldenMaxWait - GAME.goldenMinWait);
         }
 
-        function spawnGoldenBubble() {
-            if (bubbles.length >= GAME.maxBubbles) return;
+        function spawnGoldenPair() {
+            if (bubbles.length >= GAME.maxBubbles - 1) return;
             spawnBubble(GOLDEN_COLOR);
-            const g = bubbles[bubbles.length - 1];
-            if (!g || g.color.name !== GOLDEN_COLOR.name) return;
-            g.radius = (Math.min(width, height) < 520 ? 0.85 : 1) * 38;
-            g.goldenLeft = GAME.goldenLifetime;
+            spawnBubble(GOLDEN_COLOR);
+            bubbles.filter(b => b.color.name === GOLDEN_COLOR.name).forEach(g => {
+                g.radius = (Math.min(width, height) < 520 ? 0.85 : 1) * 38;
+                g.goldenLeft = GAME.goldenLifetime;
+            });
             if (!goldenHintShown) {
                 goldenHintShown = true;
                 showSpecialHint(t('goldenHint'));
             }
         }
 
-        // Reventar la Golden Bubble con un solo toque (no cuenta como pareja)
-        function popGoldenBubble(g) {
-            bubbles = bubbles.filter(b => b.id !== g.id);
-            if (selectedBubble && selectedBubble.id === g.id) selectedBubble = null;
+        // Premio al reventar la pareja dorada
+        function goldenReward(first, second) {
             score += GAME.goldenPoints;
             hideIceMessage();
             sound.playGolden();
-            createPopEffects(g.x, g.y, g.color, g.radius, `+${GAME.goldenPoints}`, true);
+            [first, second].forEach(g => {
             for (let i = 0; i < 14; i++) {
                 const ang = Math.random() * Math.PI * 2;
                 const spd = 120 + Math.random() * 220;
@@ -1252,18 +1251,18 @@
                     life: 0.6 + Math.random() * 0.3
                 });
             }
+            });
             floatingTexts.push({
                 x: width / 2,
                 y: height * 0.3,
                 vy: -30,
-                text: '⭐ GOLDEN BUBBLE! ⭐',
+                text: `⭐ GOLDEN +${GAME.goldenPoints} ⭐`,
                 color: '#ffd166',
                 stroke: '#6b4200',
                 alpha: 1,
                 scale: 1.5,
                 life: 1.2
             });
-            updateHUD();
         }
 
         // Se acabó el tiempo del reloj: desaparecen y salen burbujas de castigo
@@ -1521,12 +1520,6 @@
 
             if (!hitBubble) return;
 
-            // La Golden Bubble se revienta con un solo toque y no afecta a la pareja en curso
-            if (hitBubble.color.name === GOLDEN_COLOR.name) {
-                popGoldenBubble(hitBubble);
-                return;
-            }
-
             // Caso A: No había ninguna burbuja seleccionada
             if (!selectedBubble) {
                 selectedBubble = hitBubble;
@@ -1649,6 +1642,11 @@
                     });
                 }
 
+                // Pareja dorada: 500 puntos
+                if (first.color.name === GOLDEN_COLOR.name) {
+                    goldenReward(first, second);
+                }
+
                 // Pareja bomba: explotan todas
                 if (first.color.name === BOMB_COLOR.name) {
                     explodeAllBubbles();
@@ -1763,18 +1761,19 @@
                 }
             }
 
-            // Golden Bubble: sale sola de vez en cuando y desaparece si no se toca a tiempo
-            const golden = bubbles.find(b => b.color.name === GOLDEN_COLOR.name);
-            if (golden) {
-                golden.goldenLeft -= dt;
-                if (golden.goldenLeft <= 0) {
-                    bubbles = bubbles.filter(b => b.id !== golden.id);
+            // Golden Bubbles: una pareja de vez en cuando que desaparece si no se revienta a tiempo
+            const goldens = bubbles.filter(b => b.color.name === GOLDEN_COLOR.name);
+            if (goldens.length) {
+                goldens.forEach(g => { g.goldenLeft -= dt; });
+                if (goldens[0].goldenLeft <= 0) {
+                    if (selectedBubble && selectedBubble.color.name === GOLDEN_COLOR.name) selectedBubble = null;
+                    bubbles = bubbles.filter(b => b.color.name !== GOLDEN_COLOR.name);
                 }
             } else if (poppedCount >= modeCfg.goldenPoppedToStart) {
                 goldenTimer -= dt;
                 if (goldenTimer <= 0) {
                     goldenTimer = randomGoldenWait();
-                    spawnGoldenBubble();
+                    spawnGoldenPair();
                 }
             }
 
