@@ -652,13 +652,16 @@
                 frozen: '¡TIEMPO CONGELADO!',
                 bombHint: '💣 ¡Burbujas bomba! Si presionas las dos, explotan todas las burbujas',
                 boom: '¡BOOM!',
+                clockHint: '⏰ ¡Burbujas reloj! Revienta las dos rápido o aparecerán más burbujas',
+                clockOk: '¡A TIEMPO!',
+                clockFail: '¡+{n} BURBUJAS!',
                 levelUp: '¡NIVEL {level}!',
                 wrongColorFloating: '¡COLOR INCORRECTO!',
                 wrongColorTitle: '¡Color Incorrecto!',
                 wrongColorReason: 'Tocaste {c1} y luego {c2}.',
                 saturatedTitle: '¡Pantalla Llena!',
                 saturatedReason: 'Las burbujas llenaron la pantalla.',
-                colors: { rosa: 'Rosa', turquesa: 'Turquesa', dorado: 'Dorado', celeste: 'Celeste', violeta: 'Violeta', naranja: 'Naranja', hielo: 'Hielo', bomba: 'Bomba' }
+                colors: { rosa: 'Rosa', turquesa: 'Turquesa', dorado: 'Dorado', celeste: 'Celeste', violeta: 'Violeta', naranja: 'Naranja', hielo: 'Hielo', bomba: 'Bomba', reloj: 'Reloj' }
             },
             en: {
                 pageTitle: 'Bubble Pop! - Arcade Game',
@@ -692,13 +695,16 @@
                 frozen: 'TIME FROZEN!',
                 bombHint: '💣 Bomb bubbles! Tap both and every bubble explodes',
                 boom: 'BOOM!',
+                clockHint: '⏰ Clock bubbles! Pop both fast or more bubbles will appear',
+                clockOk: 'JUST IN TIME!',
+                clockFail: '+{n} BUBBLES!',
                 levelUp: 'LEVEL {level}!',
                 wrongColorFloating: 'WRONG COLOR!',
                 wrongColorTitle: 'Wrong Color!',
                 wrongColorReason: 'You tapped {c1} and then {c2}.',
                 saturatedTitle: 'Screen Full!',
                 saturatedReason: 'The bubbles filled the screen.',
-                colors: { rosa: 'Pink', turquesa: 'Turquoise', dorado: 'Gold', celeste: 'Blue', violeta: 'Purple', naranja: 'Orange', hielo: 'Ice', bomba: 'Bomb' }
+                colors: { rosa: 'Pink', turquesa: 'Turquoise', dorado: 'Gold', celeste: 'Blue', violeta: 'Purple', naranja: 'Orange', hielo: 'Ice', bomba: 'Bomb', reloj: 'Clock' }
             }
         };
 
@@ -875,6 +881,25 @@
                 });
             }
 
+            // Zumbido de alarma cuando se acaba el tiempo del reloj
+            playClockFail() {
+                if (!this.enabled) return;
+                this.init();
+                [0, 0.12, 0.24].forEach(offset => {
+                    const now = this.ctx.currentTime + offset;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(880, now);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.1);
+                });
+            }
+
             // Explosión grave de la bomba
             playBoom() {
                 if (!this.enabled) return;
@@ -995,6 +1020,7 @@
             { name: 'naranja',  main: '#ff7b00', light: '#ffd4ab', dark: '#8f4300', glow: 'rgba(255, 123, 0, 0.7)' }
         ];
 
+        const CLOCK_COLOR = { name: 'reloj', main: '#ff5d5d', light: '#ffc2c2', dark: '#8c1c1c', glow: 'rgba(255, 93, 93, 0.85)' };
         const BOMB_COLOR = { name: 'bomba', main: '#4a4f66', light: '#9aa0b8', dark: '#14161f', glow: 'rgba(255, 140, 40, 0.75)' };
         const ICE_COLOR = { name: 'hielo', main: '#eaf6ff', light: '#ffffff', dark: '#8fb8d8', glow: 'rgba(190, 230, 255, 0.9)' };
 
@@ -1023,6 +1049,13 @@
             bombMinWait: 35,       // son más raras que las de hielo
             bombMaxWait: 55,
             bombPointsEach: 50,    // puntos por cada burbuja que revienta la bomba
+            // Burbujas reloj: una pareja que parpadea y hay que reventar rápido
+            clockPoppedToStart: 30, // no salen hasta haber reventado 30 burbujas (nivel 4)
+            clockMinWait: 25,
+            clockMaxWait: 40,
+            clockTimeLimit: 6,      // segundos para reventarlas
+            clockPenalty: 5,        // burbujas extra que salen si no se revientan a tiempo
+            clockBonus: 200,        // puntos extra por reventarlas a tiempo
             // Arranque didáctico: se empieza con 2 colores que salen en parejas
             // y se añade un color nuevo cada 2 parejas reventadas (hasta 6).
             startColors: 2,
@@ -1064,6 +1097,9 @@
         let iceMsgTimeout = null;
         let bombTimer = 0;         // cuenta atrás para la próxima pareja bomba
         let bombHintShown = false;
+        let clockTimer = 0;        // cuenta atrás para la próxima pareja reloj
+        let clockTimeLeft = 0;     // tiempo que le queda a la pareja reloj en pantalla
+        let clockHintShown = false;
         let dangerLevel = 0;      // 0..1, qué tan cerca está la "pantalla llena"
         let tickTimer = 0;
         let tickIsTock = false;
@@ -1122,6 +1158,45 @@
                 bombHintShown = true;
                 showSpecialHint(t('bombHint'));
             }
+        }
+
+        function randomClockWait() {
+            return GAME.clockMinWait + Math.random() * (GAME.clockMaxWait - GAME.clockMinWait);
+        }
+
+        function spawnClockPair() {
+            if (bubbles.length >= GAME.maxBubbles - 1) return;
+            spawnBubble(CLOCK_COLOR);
+            spawnBubble(CLOCK_COLOR);
+            clockTimeLeft = GAME.clockTimeLimit;
+            if (!clockHintShown) {
+                clockHintShown = true;
+                showSpecialHint(t('clockHint'));
+            }
+        }
+
+        // Se acabó el tiempo del reloj: desaparecen y salen burbujas de castigo
+        function clockTimeout() {
+            const clocks = bubbles.filter(b => b.color.name === CLOCK_COLOR.name);
+            if (selectedBubble && selectedBubble.color.name === CLOCK_COLOR.name) selectedBubble = null;
+            bubbles = bubbles.filter(b => b.color.name !== CLOCK_COLOR.name);
+            clocks.forEach(b => createPopEffects(b.x, b.y, b.color, b.radius, '⏰', false));
+            for (let k = 0; k < GAME.clockPenalty; k++) {
+                popRefills.push(0.1 + k * 0.12);
+            }
+            shakeTime = 0.3;
+            sound.playClockFail();
+            floatingTexts.push({
+                x: width / 2,
+                y: height * 0.4,
+                vy: -25,
+                text: '⏰ ' + t('clockFail', { n: GAME.clockPenalty }),
+                color: '#ff8a8a',
+                stroke: '#5c0b0b',
+                alpha: 1,
+                scale: 1.6,
+                life: 1.3
+            });
         }
 
         // La bomba revienta todas las burbujas que quedan en pantalla
@@ -1428,6 +1503,24 @@
                     });
                 }
 
+                // Pareja reloj reventada a tiempo: puntos extra
+                if (first.color.name === CLOCK_COLOR.name) {
+                    clockTimeLeft = 0;
+                    score += GAME.clockBonus;
+                    hideIceMessage();
+                    floatingTexts.push({
+                        x: width / 2,
+                        y: height * 0.36,
+                        vy: -30,
+                        text: `⏰ ${t('clockOk')} +${GAME.clockBonus}`,
+                        color: '#ffd166',
+                        stroke: '#5c0b0b',
+                        alpha: 1,
+                        scale: 1.4,
+                        life: 1.2
+                    });
+                }
+
                 // Pareja bomba: explotan todas
                 if (first.color.name === BOMB_COLOR.name) {
                     explodeAllBubbles();
@@ -1531,6 +1624,21 @@
                 if (bombTimer <= 0) {
                     bombTimer = randomBombWait();
                     spawnBombPair();
+                }
+            }
+
+            // Pareja reloj: sale de vez en cuando y hay que reventarla antes de que se acabe el tiempo
+            const clockOnScreen = bubbles.some(b => b.color.name === CLOCK_COLOR.name);
+            if (clockOnScreen) {
+                clockTimeLeft -= dt;
+                if (clockTimeLeft <= 0) {
+                    clockTimeout();
+                }
+            } else if (poppedCount >= modeCfg.clockPoppedToStart) {
+                clockTimer -= dt;
+                if (clockTimer <= 0) {
+                    clockTimer = randomClockWait();
+                    spawnClockPair();
                 }
             }
 
@@ -1701,6 +1809,14 @@
             ctx.save();
             ctx.translate(b.x, b.y);
 
+            // Las burbujas reloj parpadean, cada vez más rápido según se acaba el tiempo
+            const isClock = b.color.name === CLOCK_COLOR.name;
+            if (isClock && !isSelected) {
+                const urgency = 1 - Math.max(0, clockTimeLeft) / GAME.clockTimeLimit; // 0..1
+                const speed = 0.006 + urgency * 0.02;
+                ctx.globalAlpha = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(performance.now() * speed));
+            }
+
             // Halo rojo de error si forma parte del par que no coincidió
             if (isMismatched) {
                 ctx.save();
@@ -1751,6 +1867,41 @@
             ctx.stroke();
 
             ctx.shadowBlur = 0;
+
+            // Reloj dibujado dentro de las burbujas reloj, con el tiempo que queda
+            if (isClock) {
+                ctx.save();
+                const cr = r * 0.5;
+                ctx.beginPath();
+                ctx.arc(0, 0, cr, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+                ctx.lineWidth = Math.max(2, r * 0.07);
+                ctx.strokeStyle = '#5c0b0b';
+                ctx.stroke();
+                // Arco de tiempo restante
+                const remaining = Math.max(0, clockTimeLeft) / GAME.clockTimeLimit;
+                ctx.beginPath();
+                ctx.arc(0, 0, cr * 0.78, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * remaining);
+                ctx.strokeStyle = remaining > 0.35 ? 'rgba(255, 93, 93, 0.45)' : 'rgba(255, 30, 30, 0.8)';
+                ctx.lineWidth = cr * 0.3;
+                ctx.stroke();
+                // Agujas
+                ctx.lineCap = 'round';
+                ctx.strokeStyle = '#1b1b1b';
+                ctx.lineWidth = Math.max(2, r * 0.07);
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(0, -cr * 0.65);
+                ctx.stroke();
+                const ang = -Math.PI / 2 + Math.PI * 2 * (1 - remaining);
+                ctx.lineWidth = Math.max(1.5, r * 0.05);
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(Math.cos(ang) * cr * 0.8, Math.sin(ang) * cr * 0.8);
+                ctx.stroke();
+                ctx.restore();
+            }
 
             // Bomba dibujada dentro de las burbujas bomba
             if (b.color.name === BOMB_COLOR.name) {
@@ -2085,6 +2236,9 @@
             iceHintShown = false;
             bombTimer = 8 + Math.random() * 8; // la primera bomba llega poco después del nivel 5
             bombHintShown = false;
+            clockTimer = 6 + Math.random() * 6; // la primera pareja reloj llega poco después del nivel 4
+            clockTimeLeft = 0;
+            clockHintShown = false;
             hideIceMessage();
 
             bubbles = [];
