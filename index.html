@@ -658,13 +658,19 @@
                 comboUp: '¡COMBO x{n}!',
                 clockFail: '¡+{n} BURBUJAS!',
                 goldenHint: '⭐ ¡Golden Bubbles! Revienta las dos y ganas 500 puntos',
+                rainbowHint: '🌈 ¡Rainbow Bubble! Tócala y durante 3 segundos puedes reventar cualquier burbuja sin perder',
+                rainbowOn: '¡TODO VALE!',
+                streakPerfect: '¡PERFECTO!',
+                streakAmazing: '¡INCREÍBLE!',
+                streakUnstoppable: '¡IMPARABLE!',
+                streakPairs: '{n} parejas seguidas',
                 levelUp: '¡NIVEL {level}!',
                 wrongColorFloating: '¡COLOR INCORRECTO!',
                 wrongColorTitle: '¡Color Incorrecto!',
                 wrongColorReason: 'Tocaste {c1} y luego {c2}.',
                 saturatedTitle: '¡Pantalla Llena!',
                 saturatedReason: 'Las burbujas llenaron la pantalla.',
-                colors: { rosa: 'Rosa', turquesa: 'Turquesa', dorado: 'Dorado', celeste: 'Celeste', violeta: 'Violeta', naranja: 'Naranja', hielo: 'Hielo', bomba: 'Bomba', reloj: 'Reloj', oro: 'Golden Bubble' }
+                colors: { rosa: 'Rosa', turquesa: 'Turquesa', dorado: 'Dorado', celeste: 'Celeste', violeta: 'Violeta', naranja: 'Naranja', hielo: 'Hielo', bomba: 'Bomba', reloj: 'Reloj', oro: 'Golden Bubble', arcoiris: 'Rainbow Bubble' }
             },
             en: {
                 pageTitle: 'Bubble Pop! - Arcade Game',
@@ -704,13 +710,19 @@
                 comboUp: 'COMBO x{n}!',
                 clockFail: '+{n} BUBBLES!',
                 goldenHint: '⭐ Golden Bubbles! Pop both to win 500 points',
+                rainbowHint: '🌈 Rainbow Bubble! Tap it and for 3 seconds you can pop any bubble without losing',
+                rainbowOn: 'ANYTHING GOES!',
+                streakPerfect: 'PERFECT!',
+                streakAmazing: 'AMAZING!',
+                streakUnstoppable: 'UNSTOPPABLE!',
+                streakPairs: '{n} pairs in a row',
                 levelUp: 'LEVEL {level}!',
                 wrongColorFloating: 'WRONG COLOR!',
                 wrongColorTitle: 'Wrong Color!',
                 wrongColorReason: 'You tapped {c1} and then {c2}.',
                 saturatedTitle: 'Screen Full!',
                 saturatedReason: 'The bubbles filled the screen.',
-                colors: { rosa: 'Pink', turquesa: 'Turquoise', dorado: 'Gold', celeste: 'Blue', violeta: 'Purple', naranja: 'Orange', hielo: 'Ice', bomba: 'Bomb', reloj: 'Clock', oro: 'Golden Bubble' }
+                colors: { rosa: 'Pink', turquesa: 'Turquoise', dorado: 'Gold', celeste: 'Blue', violeta: 'Purple', naranja: 'Orange', hielo: 'Ice', bomba: 'Bomb', reloj: 'Clock', oro: 'Golden Bubble', arcoiris: 'Rainbow Bubble' }
             }
         };
 
@@ -1045,6 +1057,7 @@
             { name: 'naranja',  main: '#ff7b00', light: '#ffd4ab', dark: '#8f4300', glow: 'rgba(255, 123, 0, 0.7)' }
         ];
 
+        const RAINBOW_COLOR = { name: 'arcoiris', main: '#ffffff', light: '#ffffff', dark: '#9b5de5', glow: 'rgba(255, 255, 255, 0.95)' };
         const GOLDEN_COLOR = { name: 'oro', main: '#ffc300', light: '#fff6c4', dark: '#a86b00', glow: 'rgba(255, 200, 0, 0.95)' };
         const CLOCK_COLOR = { name: 'reloj', main: '#ff5d5d', light: '#ffc2c2', dark: '#8c1c1c', glow: 'rgba(255, 93, 93, 0.85)' };
         const BOMB_COLOR = { name: 'bomba', main: '#4a4f66', light: '#9aa0b8', dark: '#14161f', glow: 'rgba(255, 140, 40, 0.75)' };
@@ -1091,6 +1104,15 @@
             goldenMaxWait: 50,
             goldenPoints: 500,
             goldenLifetime: 7,       // segundos que dura la pareja en pantalla antes de desaparecer
+            // Rainbow Bubble: una sola burbuja; al tocarla puedes reventar cualquier burbuja sin perder
+            rainbowPoppedToStart: 30, // no sale hasta haber reventado 30 burbujas (nivel 4)
+            rainbowMinWait: 40,
+            rainbowMaxWait: 60,
+            rainbowLifetime: 6,       // segundos que dura en pantalla antes de desaparecer
+            rainbowDuration: 3,       // segundos de "todo vale"
+            rainbowPointsEach: 100,   // puntos por cada burbuja reventada en modo arcoíris
+            // Racha de precisión: parejas correctas seguidas
+            precisionMilestones: [[5, 'streakPerfect'], [10, 'streakAmazing'], [20, 'streakUnstoppable']],
             // Arranque didáctico: se empieza con 2 colores que salen en parejas
             // y se añade un color nuevo cada 2 parejas reventadas (hasta 6).
             startColors: 2,
@@ -1139,6 +1161,10 @@
         let clockHintShown = false;
         let goldenTimer = 0;       // cuenta atrás para la próxima Golden Bubble
         let goldenHintShown = false;
+        let rainbowTimer = 0;      // cuenta atrás para la próxima Rainbow Bubble
+        let rainbowActive = 0;     // > 0 mientras dura el modo "todo vale"
+        let rainbowHintShown = false;
+        let precisionStreak = 0;   // parejas correctas seguidas (racha de precisión)
         let dangerLevel = 0;      // 0..1, qué tan cerca está la "pantalla llena"
         let tickTimer = 0;
         let tickIsTock = false;
@@ -1230,6 +1256,85 @@
                 goldenHintShown = true;
                 showSpecialHint(t('goldenHint'));
             }
+        }
+
+        function randomRainbowWait() {
+            return GAME.rainbowMinWait + Math.random() * (GAME.rainbowMaxWait - GAME.rainbowMinWait);
+        }
+
+        function spawnRainbowBubble() {
+            if (bubbles.length >= GAME.maxBubbles) return;
+            spawnBubble(RAINBOW_COLOR);
+            const rb = bubbles[bubbles.length - 1];
+            if (!rb || rb.color.name !== RAINBOW_COLOR.name) return;
+            rb.radius = (Math.min(width, height) < 520 ? 0.85 : 1) * 40;
+            rb.rainbowLeft = GAME.rainbowLifetime;
+            if (!rainbowHintShown) {
+                rainbowHintShown = true;
+                showSpecialHint(t('rainbowHint'));
+            }
+        }
+
+        // Al tocar la Rainbow Bubble empieza el modo "todo vale"
+        function activateRainbow(rb) {
+            bubbles = bubbles.filter(b => b.id !== rb.id);
+            selectedBubble = null;
+            rainbowActive = GAME.rainbowDuration;
+            hideIceMessage();
+            sound.playGolden();
+            createPopEffects(rb.x, rb.y, BUBBLE_COLORS[Math.floor(Math.random() * BUBBLE_COLORS.length)], rb.radius, '🌈', true);
+            floatingTexts.push({
+                x: width / 2,
+                y: height * 0.3,
+                vy: -25,
+                text: '🌈 ' + t('rainbowOn'),
+                color: '#ffffff',
+                stroke: '#4f1e8a',
+                alpha: 1,
+                scale: 1.6,
+                life: 1.3
+            });
+        }
+
+        // En modo arcoíris cada toque revienta la burbuja sin necesidad de pareja
+        function rainbowPop(b) {
+            bubbles = bubbles.filter(x => x.id !== b.id);
+            score += GAME.rainbowPointsEach;
+            poppedCount += 1;
+            sound.playPop(Math.min(10, Math.floor(poppedCount / 2)));
+            createPopEffects(b.x, b.y, b.color, b.radius, `+${GAME.rainbowPointsEach}`, false);
+            updateHUD();
+        }
+
+        // Mensajes de la racha de precisión (5, 10, 20 y luego cada 10)
+        function checkPrecisionStreak() {
+            let key = null;
+            GAME.precisionMilestones.forEach(([n, k]) => { if (precisionStreak === n) key = k; });
+            if (!key && precisionStreak > 20 && precisionStreak % 10 === 0) key = 'streakUnstoppable';
+            if (!key) return;
+            sound.playLevelUp();
+            floatingTexts.push({
+                x: width / 2,
+                y: height * 0.5,
+                vy: -22,
+                text: t(key),
+                color: '#06d6a0',
+                stroke: '#03372a',
+                alpha: 1,
+                scale: 2.1,
+                life: 1.4
+            });
+            floatingTexts.push({
+                x: width / 2,
+                y: height * 0.5 + 46,
+                vy: -22,
+                text: t('streakPairs', { n: precisionStreak }),
+                color: '#ffffff',
+                stroke: '#03372a',
+                alpha: 1,
+                scale: 0.95,
+                life: 1.4
+            });
         }
 
         // Premio al reventar la pareja dorada
@@ -1520,6 +1625,18 @@
 
             if (!hitBubble) return;
 
+            // Rainbow Bubble: se activa con un solo toque
+            if (hitBubble.color.name === RAINBOW_COLOR.name) {
+                activateRainbow(hitBubble);
+                return;
+            }
+
+            // Modo arcoíris: cualquier burbuja se revienta con un toque, sin perder
+            if (rainbowActive > 0) {
+                rainbowPop(hitBubble);
+                return;
+            }
+
             // Caso A: No había ninguna burbuja seleccionada
             if (!selectedBubble) {
                 selectedBubble = hitBubble;
@@ -1552,6 +1669,10 @@
 
                 // Eliminar ambas burbujas
                 bubbles = bubbles.filter(b => b.id !== first.id && b.id !== second.id);
+
+                // Racha de precisión: parejas correctas seguidas
+                precisionStreak++;
+                checkPrecisionStreak();
 
                 // Actualizar combo: cada 3 parejas seguidas sube el multiplicador
                 if (comboTimer > 0) {
@@ -1714,6 +1835,11 @@
 
             const modeCfg = GAME;
 
+            // Modo arcoíris ("todo vale") en marcha
+            if (rainbowActive > 0) {
+                rainbowActive = Math.max(0, rainbowActive - dt);
+            }
+
             // Tiempo congelado: no salen burbujas, no se mueven y el combo espera
             const frozen = freezeTimer > 0;
             if (frozen) {
@@ -1758,6 +1884,21 @@
                 if (bombTimer <= 0) {
                     bombTimer = randomBombWait();
                     spawnBombPair();
+                }
+            }
+
+            // Rainbow Bubble: sale sola de vez en cuando y desaparece si no se toca a tiempo
+            const rainbowB = bubbles.find(b => b.color.name === RAINBOW_COLOR.name);
+            if (rainbowB) {
+                rainbowB.rainbowLeft -= dt;
+                if (rainbowB.rainbowLeft <= 0) {
+                    bubbles = bubbles.filter(b => b.id !== rainbowB.id);
+                }
+            } else if (poppedCount >= modeCfg.rainbowPoppedToStart && rainbowActive <= 0) {
+                rainbowTimer -= dt;
+                if (rainbowTimer <= 0) {
+                    rainbowTimer = randomRainbowWait();
+                    spawnRainbowBubble();
                 }
             }
 
@@ -2034,6 +2175,32 @@
 
             ctx.shadowBlur = 0;
 
+            // Rainbow Bubble: cuerpo de colores del arcoíris que giran
+            if (b.color.name === RAINBOW_COLOR.name) {
+                const left = b.rainbowLeft ?? GAME.rainbowLifetime;
+                ctx.save();
+                if (left < 1.5) ctx.globalAlpha *= Math.max(0.15, left / 1.5);
+                const rot = performance.now() * 0.002;
+                let fill;
+                if (ctx.createConicGradient) {
+                    fill = ctx.createConicGradient(rot, 0, 0);
+                    ['#ff4d8d', '#ff7b00', '#ffd166', '#06d6a0', '#3a86ff', '#9b5de5', '#ff4d8d'].forEach((c, i, arr) => fill.addColorStop(i / (arr.length - 1), c));
+                } else {
+                    fill = '#ff7b00';
+                }
+                ctx.beginPath();
+                ctx.arc(0, 0, r * 0.97, 0, Math.PI * 2);
+                ctx.fillStyle = fill;
+                ctx.fill();
+                const shine = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.05, 0, 0, r);
+                shine.addColorStop(0, 'rgba(255,255,255,0.75)');
+                shine.addColorStop(0.5, 'rgba(255,255,255,0.1)');
+                shine.addColorStop(1, 'rgba(0,0,0,0.15)');
+                ctx.fillStyle = shine;
+                ctx.fill();
+                ctx.restore();
+            }
+
             // Estrella brillante dentro de la Golden Bubble
             if (b.color.name === GOLDEN_COLOR.name) {
                 ctx.save();
@@ -2227,6 +2394,29 @@
             // 3. Dibujar burbujas activas
             for (let i = 0; i < bubbles.length; i++) {
                 drawBubble(bubbles[i]);
+            }
+
+            // 3·. Marco arcoíris y cuenta atrás mientras dura el modo "todo vale"
+            if (rainbowActive > 0) {
+                ctx.save();
+                const hue = (performance.now() * 0.2) % 360;
+                ctx.lineWidth = 10;
+                ctx.strokeStyle = `hsla(${hue}, 95%, 60%, 0.85)`;
+                ctx.shadowColor = `hsl(${hue}, 95%, 60%)`;
+                ctx.shadowBlur = 24;
+                ctx.strokeRect(5, 5, width - 10, height - 10);
+                ctx.shadowBlur = 0;
+                ctx.font = "700 54px 'Fredoka', sans-serif";
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.globalAlpha = 0.85;
+                ctx.lineWidth = 6;
+                ctx.strokeStyle = '#4f1e8a';
+                const label = '🌈 ' + Math.ceil(rainbowActive);
+                ctx.strokeText(label, width / 2, height - 70);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillText(label, width / 2, height - 70);
+                ctx.restore();
             }
 
             // 3a. Velo cálido mientras dura la cámara lenta del reloj
@@ -2436,6 +2626,10 @@
             clockHintShown = false;
             goldenTimer = 5 + Math.random() * 8; // la primera llega poco después del nivel 3
             goldenHintShown = false;
+            rainbowTimer = 6 + Math.random() * 8; // la primera llega poco después del nivel 4
+            rainbowActive = 0;
+            rainbowHintShown = false;
+            precisionStreak = 0;
             hideIceMessage();
 
             bubbles = [];
