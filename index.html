@@ -115,6 +115,7 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 6px;
             margin-bottom: 4px;
         }
 
@@ -507,7 +508,7 @@
         <div class="hud-pill capacity-wrapper">
             <div class="capacity-header">
                 <span class="hud-label" data-i18n="hudBubbles">Burbujas</span>
-                <span class="hud-label" id="hudCapacityText">0/22</span>
+                <span class="hud-label" id="hudCapacityText">0%</span>
             </div>
             <div class="capacity-bar-bg">
                 <div class="capacity-bar-fill" id="hudCapacityFill"></div>
@@ -641,7 +642,7 @@
                 wrongColorTitle: '¡Color Incorrecto!',
                 wrongColorReason: 'Tocaste {c1} y luego {c2}.',
                 saturatedTitle: '¡Pantalla Llena!',
-                saturatedReason: 'Se acumuló el máximo de burbujas en pantalla.',
+                saturatedReason: 'Las burbujas llenaron la pantalla.',
                 colors: { rosa: 'Rosa', turquesa: 'Turquesa', dorado: 'Dorado', celeste: 'Celeste', violeta: 'Violeta', naranja: 'Naranja' }
             },
             en: {
@@ -677,7 +678,7 @@
                 wrongColorTitle: 'Wrong Color!',
                 wrongColorReason: 'You tapped {c1} and then {c2}.',
                 saturatedTitle: 'Screen Full!',
-                saturatedReason: 'The screen reached the maximum number of bubbles.',
+                saturatedReason: 'The bubbles filled the screen.',
                 colors: { rosa: 'Pink', turquesa: 'Turquoise', dorado: 'Gold', celeste: 'Blue', violeta: 'Purple', naranja: 'Orange' }
             }
         };
@@ -855,6 +856,31 @@
                 });
             }
 
+            // Tic tac de reloj cuando la pantalla se está llenando
+            playTick(isTock = false) {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+
+                // Golpe corto y seco de madera/metal
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                const filter = this.ctx.createBiquadFilter();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(isTock ? 1300 : 1900, now);
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(isTock ? 1300 : 1900, now);
+                filter.Q.setValueAtTime(6, now);
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.05);
+            }
+
             // Sonido de Game Over
             playGameOver() {
                 if (!this.enabled) return;
@@ -900,7 +926,11 @@
             baseSpeed: 0.80,       // velocidad inicial (tranquila)
             speedPerLevel: 0.09,   // aumento de velocidad por nivel
             maxSpeed: 1.45,        // tope de velocidad
-            maxBubbles: 22,
+            maxBubbles: 90,        // tope técnico de burbujas a la vez
+            // "Pantalla llena": se pierde cuando las burbujas ocupan esta parte
+            // del área de juego (0.5 = la mitad, que ya se ve repleta)
+            fullCoverage: 0.5,
+            warningAt: 0.7,        // aviso rojo y tic tac al 70% de "llena"
             // Arranque didáctico: se empieza con 2 colores que salen en parejas
             // y se añade un color nuevo cada 2 parejas reventadas (hasta 6).
             startColors: 2,
@@ -936,6 +966,9 @@
         let mismatchPair = null; // Guarda las 2 burbujas en conflicto antes del Game Over
         let shakeTime = 0;
         let gameOverTimeout = null;
+        let dangerLevel = 0;      // 0..1, qué tan cerca está la "pantalla llena"
+        let tickTimer = 0;
+        let tickIsTock = false;
         let tutorialActive = false;   // pareja de práctica antes de la partida
         let tutorialTimeout = null;
         const tutorialMsgEl = document.getElementById('tutorialMsg');
@@ -950,6 +983,14 @@
         let nextSpawnIn = 1;      // factor aleatorio de la próxima espera
         let popRefills = [];      // burbujas que saldrán tras reventar una pareja
         let colorOrder = BUBBLE_COLORS.slice(); // orden al azar en que se van presentando los colores
+
+        // Qué tan llena está la pantalla: 0 = vacía, 1 = "pantalla llena"
+        function screenFillRatio() {
+            const playArea = Math.max(1, (width - 20) * (height - 76 - 14));
+            let covered = 0;
+            for (const b of bubbles) covered += Math.PI * b.radius * b.radius;
+            return (covered / playArea) / GAME.fullCoverage;
+        }
 
         function randomSpawnFactor() {
             return 1 + (Math.random() * 2 - 1) * GAME.intervalJitter;
@@ -1307,7 +1348,7 @@
             }
 
             // Verificar condición de derrota (pantalla saturada)
-            if (bubbles.length >= modeCfg.maxBubbles) {
+            if (screenFillRatio() >= 1 || bubbles.length >= modeCfg.maxBubbles) {
                 triggerGameOver('saturated');
                 return;
             }
@@ -1411,6 +1452,21 @@
             }
 
             updateHUD();
+
+            // Tic tac: empieza con el aviso rojo y se acelera al acercarse al límite
+            if (dangerLevel >= GAME.warningAt && !tutorialActive) {
+                const urgency = (dangerLevel - GAME.warningAt) / (1 - GAME.warningAt); // 0..1
+                const tickInterval = 0.5 - 0.3 * Math.min(1, urgency);
+                tickTimer -= dt;
+                if (tickTimer <= 0) {
+                    sound.playTick(tickIsTock);
+                    tickIsTock = !tickIsTock;
+                    tickTimer = tickInterval;
+                }
+            } else {
+                tickTimer = 0;
+                tickIsTock = false;
+            }
         }
 
         /* ==========================================================================
@@ -1627,15 +1683,14 @@
             hudLevelEl.textContent = level;
             hudComboEl.textContent = `x${combo}`;
 
-            const count = bubbles.length;
-            const max = modeCfg.maxBubbles;
-            const ratio = Math.min(1, count / max);
+            const ratio = Math.min(1, Math.max(screenFillRatio(), bubbles.length / modeCfg.maxBubbles));
 
-            hudCapacityTextEl.textContent = `${count}/${max}`;
+            hudCapacityTextEl.textContent = `${Math.round(ratio * 100)}%`;
             hudCapacityFillEl.style.width = `${ratio * 100}%`;
+            dangerLevel = ratio;
 
-            // Alerta visual cuando la pantalla supera el 75% de saturación
-            if (ratio >= 0.75) {
+            // Alerta visual (y tic tac) cuando la pantalla se empieza a llenar
+            if (ratio >= modeCfg.warningAt) {
                 hudCapacityFillEl.classList.add('warning');
                 dangerVignetteEl.classList.add('active');
             } else {
@@ -1726,6 +1781,8 @@
             nextSpawnIn = randomSpawnFactor();
             popRefills = [];
             shakeTime = 0;
+            dangerLevel = 0;
+            tickTimer = 0;
 
             bubbles = [];
             selectedBubble = null;
