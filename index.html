@@ -564,7 +564,7 @@
             <button class="btn-secondary" id="btnSoundToggle">🔊 Sonido: ACTIVADO</button>
             <button class="btn-secondary" id="btnChangeLanguage" data-i18n="changeLanguage">🌐 Idioma: Español</button>
 
-            <p class="tip-text" data-i18n="tip">Consejo: ¡Encadena parejas rápidas para multiplicar tu combo!</p>
+            <p class="tip-text" data-i18n="tip">Consejo: ¡Revienta 3 parejas seguidas y rápidas para multiplicar tus puntos!</p>
         </div>
     </section>
 
@@ -633,7 +633,7 @@
                 soundOn: '🔊 Sonido: ACTIVADO',
                 soundOff: '🔇 Sonido: DESACTIVADO',
                 changeLanguage: '🌐 Idioma: Español',
-                tip: 'Consejo: ¡Encadena parejas rápidas para multiplicar tu combo!',
+                tip: 'Consejo: ¡Revienta 3 parejas seguidas y rápidas para multiplicar tus puntos!',
                 pausedTitle: 'Juego en Pausa',
                 pausedSubtitle: 'Tómate un respiro antes de seguir explotando burbujas.',
                 resume: '▶ Continuar',
@@ -654,6 +654,8 @@
                 boom: '¡BOOM!',
                 clockHint: '⏰ ¡Burbujas reloj! Revienta las dos rápido o aparecerán más burbujas',
                 clockOk: '¡A TIEMPO!',
+                slowMo: '¡MÁS LENTO!',
+                comboUp: '¡COMBO x{n}!',
                 clockFail: '¡+{n} BURBUJAS!',
                 levelUp: '¡NIVEL {level}!',
                 wrongColorFloating: '¡COLOR INCORRECTO!',
@@ -676,7 +678,7 @@
                 soundOn: '🔊 Sound: ON',
                 soundOff: '🔇 Sound: OFF',
                 changeLanguage: '🌐 Language: English',
-                tip: 'Tip: Chain quick pairs to multiply your combo!',
+                tip: 'Tip: Pop 3 quick pairs in a row to multiply your score!',
                 pausedTitle: 'Game Paused',
                 pausedSubtitle: 'Take a breather before popping more bubbles.',
                 resume: '▶ Resume',
@@ -697,6 +699,8 @@
                 boom: 'BOOM!',
                 clockHint: '⏰ Clock bubbles! Pop both fast or more bubbles will appear',
                 clockOk: 'JUST IN TIME!',
+                slowMo: 'SLOW MOTION!',
+                comboUp: 'COMBO x{n}!',
                 clockFail: '+{n} BUBBLES!',
                 levelUp: 'LEVEL {level}!',
                 wrongColorFloating: 'WRONG COLOR!',
@@ -1056,6 +1060,9 @@
             clockTimeLimit: 6,      // segundos para reventarlas
             clockPenalty: 5,        // burbujas extra que salen si no se revientan a tiempo
             clockBonus: 200,        // puntos extra por reventarlas a tiempo
+            clockSlowDuration: 2,   // segundos de cámara lenta (y sin burbujas nuevas) al reventarlas a tiempo
+            clockSlowFactor: 0.35,  // velocidad de las burbujas durante la cámara lenta
+            pairsPerMultiplier: 3,  // cada 3 parejas seguidas el multiplicador sube (x2, x3...)
             // Arranque didáctico: se empieza con 2 colores que salen en parejas
             // y se añade un color nuevo cada 2 parejas reventadas (hasta 6).
             startColors: 2,
@@ -1083,6 +1090,8 @@
         let maxCombo = 1;
         let poppedCount = 0;
         let comboTimer = 0;
+        let streak = 0;           // parejas seguidas sin dejar pasar el tiempo del combo
+        let slowTimer = 0;        // > 0 mientras dura la cámara lenta del reloj
         const COMBO_WINDOW = 2.6; // Segundos para mantener el combo activo
 
         // Colecciones de entidades
@@ -1463,13 +1472,29 @@
                 // Eliminar ambas burbujas
                 bubbles = bubbles.filter(b => b.id !== first.id && b.id !== second.id);
 
-                // Actualizar combo
+                // Actualizar combo: cada 3 parejas seguidas sube el multiplicador
                 if (comboTimer > 0) {
-                    combo++;
+                    streak++;
                 } else {
-                    combo = 1;
+                    streak = 1;
                 }
                 comboTimer = COMBO_WINDOW;
+                const newCombo = 1 + Math.floor(streak / GAME.pairsPerMultiplier);
+                if (newCombo > combo) {
+                    sound.playLevelUp();
+                    floatingTexts.push({
+                        x: width / 2,
+                        y: height * 0.22,
+                        vy: -30,
+                        text: '🔥 ' + t('comboUp', { n: newCombo }),
+                        color: '#ff85b3',
+                        stroke: '#3d0b22',
+                        alpha: 1,
+                        scale: 1.6,
+                        life: 1.1
+                    });
+                }
+                combo = newCombo;
                 if (combo > maxCombo) maxCombo = combo;
 
                 // Calcular puntos (burbujas pequeñas otorgan un extra de precisión)
@@ -1507,6 +1532,7 @@
                 if (first.color.name === CLOCK_COLOR.name) {
                     clockTimeLeft = 0;
                     score += GAME.clockBonus;
+                    slowTimer = GAME.clockSlowDuration;
                     hideIceMessage();
                     floatingTexts.push({
                         x: width / 2,
@@ -1518,6 +1544,20 @@
                         alpha: 1,
                         scale: 1.4,
                         life: 1.2
+                    });
+                }
+
+                if (first.color.name === CLOCK_COLOR.name) {
+                    floatingTexts.push({
+                        x: width / 2,
+                        y: height * 0.36 + 44,
+                        vy: -30,
+                        text: '🐢 ' + t('slowMo'),
+                        color: '#ffffff',
+                        stroke: '#5c3b00',
+                        alpha: 1,
+                        scale: 1.2,
+                        life: 1.4
                     });
                 }
 
@@ -1545,7 +1585,7 @@
                 }
 
                 // Sonido POP! y efectos visuales en ambas burbujas
-                sound.playPop(combo);
+                sound.playPop(streak);
                 const labelFirst = combo > 1 ? `POP! x${combo}` : 'POP!';
                 const labelSecond = `+${gained}`;
                 createPopEffects(first.x, first.y, first.color, first.radius, labelFirst, false);
@@ -1594,11 +1634,19 @@
                 freezeTimer = Math.max(0, freezeTimer - dt);
             }
 
+            // Cámara lenta tras reventar el reloj a tiempo: no salen nuevas y se mueven despacio
+            const slowed = !frozen && slowTimer > 0;
+            if (slowed) {
+                slowTimer = Math.max(0, slowTimer - dt);
+            }
+            const moveDt = slowed ? dt * GAME.clockSlowFactor : dt;
+
             // Temporizador de combo
             if (comboTimer > 0 && !frozen) {
                 comboTimer -= dt;
                 if (comboTimer <= 0) {
                     combo = 1;
+                    streak = 0;
                     updateHUD();
                 }
             }
@@ -1606,7 +1654,7 @@
             // Durante la práctica o con el tiempo congelado no salen burbujas nuevas
             if (tutorialActive) {
                 spawnTimer = 0;
-            } else if (!frozen) {
+            } else if (!frozen && !slowed) {
             // Pareja especial de hielo de vez en cuando (no al principio)
             const iceOnScreen = bubbles.some(b => b.color.name === ICE_COLOR.name);
             if (poppedCount >= modeCfg.icePoppedToStart && !iceOnScreen) {
@@ -1691,8 +1739,8 @@
                 }
 
                 b.wobblePhase += b.wobbleSpeed * dt;
-                b.x += b.vx * dt;
-                b.y += b.vy * dt;
+                b.x += b.vx * moveDt;
+                b.y += b.vy * moveDt;
 
                 // Rebote contra bordes de pantalla
                 if (b.x - b.radius < 10) {
@@ -2044,6 +2092,14 @@
                 drawBubble(bubbles[i]);
             }
 
+            // 3a. Velo cálido mientras dura la cámara lenta del reloj
+            if (slowTimer > 0 && freezeTimer <= 0) {
+                ctx.save();
+                ctx.fillStyle = `rgba(255, 209, 102, ${0.06 + 0.06 * Math.min(1, slowTimer)})`;
+                ctx.fillRect(0, 0, width, height);
+                ctx.restore();
+            }
+
             // 3b. Velo azul helado y cuenta atrás mientras el tiempo está congelado
             if (freezeTimer > 0) {
                 ctx.save();
@@ -2225,6 +2281,8 @@
             maxCombo = 1;
             poppedCount = 0;
             comboTimer = 0;
+            streak = 0;
+            slowTimer = 0;
             spawnTimer = 0;
             nextSpawnIn = randomSpawnFactor();
             popRefills = [];
