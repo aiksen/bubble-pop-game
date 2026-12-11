@@ -390,8 +390,18 @@
         }
 
         .lang-btn .lang-flag {
-            font-size: 34px;
+            width: 54px;
+            height: 54px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: 1px;
             line-height: 1;
+            background: linear-gradient(160deg, #3a86ff 0%, #9b5de5 100%);
+            box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.2);
         }
 
         .lang-btn:hover {
@@ -402,6 +412,51 @@
         .lang-btn.active {
             border-color: var(--cyan);
             box-shadow: 0 6px 16px rgba(6, 214, 160, 0.35);
+        }
+
+        /* Mensaje del tutorial al empezar */
+        .tutorial-msg {
+            position: fixed;
+            top: 22px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: calc(100% - 32px);
+            max-width: 460px;
+            padding: 16px 20px;
+            border-radius: 22px;
+            background: linear-gradient(160deg, rgba(35, 46, 94, 0.94) 0%, rgba(18, 24, 54, 0.97) 100%);
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+            color: #fff;
+            font-size: 21px;
+            font-weight: 700;
+            text-align: center;
+            line-height: 1.3;
+            z-index: 30;
+            pointer-events: none;
+            animation: tutorialIn 0.35s ease-out;
+        }
+
+        .tutorial-msg.hidden {
+            display: none;
+        }
+
+        .tutorial-msg.done {
+            color: var(--cyan);
+            border-color: var(--cyan);
+            font-size: 26px;
+            animation: tutorialPop 0.4s ease-out;
+        }
+
+        @keyframes tutorialIn {
+            from { opacity: 0; transform: translate(-50%, -12px); }
+            to { opacity: 1; transform: translate(-50%, 0); }
+        }
+
+        @keyframes tutorialPop {
+            0% { transform: translateX(-50%) scale(0.85); }
+            60% { transform: translateX(-50%) scale(1.08); }
+            100% { transform: translateX(-50%) scale(1); }
         }
 
         .tip-text {
@@ -462,6 +517,9 @@
         <button class="btn-icon" id="btnPause" data-i18n-title="pauseTitle" aria-label="Pausar juego (P)" title="Pausar juego (P)">II</button>
     </header>
 
+    <!-- MENSAJE DEL TUTORIAL -->
+    <div class="tutorial-msg hidden" id="tutorialMsg" role="status" aria-live="polite"></div>
+
     <!-- LIENZO INTERACTIVO -->
     <canvas id="gameCanvas"></canvas>
 
@@ -471,8 +529,8 @@
             <h1 class="logo-title">Bubble Pop!</h1>
             <h2 style="font-size: 24px; margin-top: 8px;">Idioma · Language</h2>
             <div class="lang-selector">
-                <button class="lang-btn" data-lang="es"><span class="lang-flag">🇪🇸</span>Español</button>
-                <button class="lang-btn" data-lang="en"><span class="lang-flag">🇬🇧</span>English</button>
+                <button class="lang-btn" data-lang="es"><span class="lang-flag">ES</span>Español</button>
+                <button class="lang-btn" data-lang="en"><span class="lang-flag">EN</span>English</button>
             </div>
         </div>
     </section>
@@ -576,6 +634,8 @@
                 statPoppedLevel: 'Burbujas / Nivel',
                 levelShort: 'Nv.',
                 playAgain: '↻ Jugar de Nuevo',
+                tutorialPrompt: 'Presiona dos burbujas seguidas del mismo color',
+                tutorialDone: '¡Listo, ahora a jugar!',
                 levelUp: '¡NIVEL {level}!',
                 wrongColorFloating: '¡COLOR INCORRECTO!',
                 wrongColorTitle: '¡Color Incorrecto!',
@@ -610,6 +670,8 @@
                 statPoppedLevel: 'Bubbles / Level',
                 levelShort: 'Lv.',
                 playAgain: '↻ Play Again',
+                tutorialPrompt: 'Tap two bubbles of the same color in a row',
+                tutorialDone: 'Done, now let\'s play!',
                 levelUp: 'LEVEL {level}!',
                 wrongColorFloating: 'WRONG COLOR!',
                 wrongColorTitle: 'Wrong Color!',
@@ -874,6 +936,9 @@
         let mismatchPair = null; // Guarda las 2 burbujas en conflicto antes del Game Over
         let shakeTime = 0;
         let gameOverTimeout = null;
+        let tutorialActive = false;   // pareja de práctica antes de la partida
+        let tutorialTimeout = null;
+        const tutorialMsgEl = document.getElementById('tutorialMsg');
         let particles = [];
         let shockwaves = [];
         let floatingTexts = [];
@@ -1103,6 +1168,16 @@
                 const second = hitBubble;
                 selectedBubble = null;
 
+                // Pareja de práctica: explota sin puntos y da paso a la partida
+                if (tutorialActive) {
+                    bubbles = bubbles.filter(b => b.id !== first.id && b.id !== second.id);
+                    sound.playPop(1);
+                    createPopEffects(first.x, first.y, first.color, first.radius, 'POP!', false);
+                    createPopEffects(second.x, second.y, second.color, second.radius, 'POP!', true);
+                    completeTutorial();
+                    return;
+                }
+
                 // Eliminar ambas burbujas
                 bubbles = bubbles.filter(b => b.id !== first.id && b.id !== second.id);
 
@@ -1199,6 +1274,10 @@
                 }
             }
 
+            // Durante la práctica no salen burbujas nuevas
+            if (tutorialActive) {
+                spawnTimer = 0;
+            } else {
             // Generación progresiva de nuevas burbujas
             const currentInterval = Math.max(
                 modeCfg.minInterval,
@@ -1231,6 +1310,7 @@
             if (bubbles.length >= modeCfg.maxBubbles) {
                 triggerGameOver('saturated');
                 return;
+            }
             }
 
             // Actualizar física y colisiones elásticas de cada burbuja
@@ -1573,9 +1653,63 @@
             }
         }
 
+        function hideTutorialMessage() {
+            if (tutorialTimeout) {
+                clearTimeout(tutorialTimeout);
+                tutorialTimeout = null;
+            }
+            tutorialActive = false;
+            tutorialMsgEl.classList.add('hidden');
+            tutorialMsgEl.classList.remove('done');
+        }
+
+        // Al pulsar "Jugar": primero una pareja de práctica con el mensaje de ayuda
+        function startTutorial() {
+            startNewGame();
+            tutorialActive = true;
+            hudEl.classList.add('hidden');
+
+            // Una sola pareja, grande y moviéndose despacio, en el centro
+            bubbles = [];
+            const color = colorOrder[0];
+            spawnBubble(color);
+            spawnBubble(color);
+            const r = Math.min(width, height) < 520 ? 44 : 52;
+            const cy = Math.max(170, height * 0.55);
+            const gap = Math.min(width * 0.22, 150);
+            bubbles.forEach((b, i) => {
+                b.radius = r;
+                b.x = width / 2 + (i === 0 ? -gap : gap);
+                b.y = cy;
+                b.vx *= 0.25;
+                b.vy *= 0.25;
+            });
+
+            tutorialMsgEl.textContent = t('tutorialPrompt');
+            tutorialMsgEl.classList.remove('hidden', 'done');
+        }
+
+        function completeTutorial() {
+            tutorialMsgEl.textContent = t('tutorialDone');
+            tutorialMsgEl.classList.add('done');
+            sound.playLevelUp();
+            tutorialTimeout = setTimeout(() => {
+                tutorialTimeout = null;
+                if (!tutorialActive) return;
+                hideTutorialMessage();
+                // Empieza la partida normal
+                spawnTimer = 0;
+                spawnBubble(colorOrder[0]);
+                spawnBubble(colorOrder[0]);
+                hudEl.classList.remove('hidden');
+                updateHUD();
+            }, 1600);
+        }
+
         function startNewGame() {
             sound.init();
             sound.playSelect();
+            hideTutorialMessage();
 
             if (gameOverTimeout) {
                 clearTimeout(gameOverTimeout);
@@ -1758,7 +1892,7 @@
 
 
         // Botones Inicio
-        document.getElementById('btnPlay').addEventListener('click', startNewGame);
+        document.getElementById('btnPlay').addEventListener('click', startTutorial);
         document.getElementById('btnSoundToggle').addEventListener('click', () => {
             sound.enabled = !sound.enabled;
             updateSoundButtons();
@@ -1775,6 +1909,7 @@
         });
         document.getElementById('btnRestartFromPause').addEventListener('click', startNewGame);
         document.getElementById('btnQuitToMenu').addEventListener('click', () => {
+            hideTutorialMessage();
             gameState = 'START';
             bubbles = [];
             selectedBubble = null;
@@ -1796,7 +1931,7 @@
         // Atajo de teclado para pausar
         window.addEventListener('keydown', (e) => {
             if (e.code === 'KeyP' || e.code === 'Escape') {
-                if (gameState === 'PLAYING' || gameState === 'PAUSED') {
+                if ((gameState === 'PLAYING' || gameState === 'PAUSED') && !tutorialActive) {
                     togglePause();
                 }
             }
