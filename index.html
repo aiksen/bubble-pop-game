@@ -104,6 +104,24 @@
 
         .hud-value.gold { color: var(--gold); }
         .hud-value.combo { color: #ff85b3; }
+        .hud-value.time { color: #7ee8ff; font-variant-numeric: tabular-nums; }
+        .hud-pill.time-low { border-color: rgba(255, 77, 109, 0.9); animation: timePulse 0.5s ease-in-out infinite alternate; }
+        .hud-pill.time-low .hud-value.time { color: #ff4d6d; }
+        @keyframes timePulse { from { transform: scale(1); } to { transform: scale(1.12); } }
+        .hidden-mode { display: none !important; }
+
+        /* Botón del modo contrarreloj */
+        .btn-primary.btn-timeattack {
+            background: linear-gradient(135deg, #3a86ff 0%, #06d6a0 100%);
+            box-shadow: 0 8px 22px rgba(58, 134, 255, 0.4), inset 0 2px 0 rgba(255, 255, 255, 0.4);
+            font-size: 18px;
+        }
+        .record-badge.time-record {
+            background: rgba(126, 232, 255, 0.12);
+            border-color: rgba(126, 232, 255, 0.45);
+            color: #7ee8ff;
+            margin-left: 6px;
+        }
 
         /* Barra de saturación de pantalla */
         .capacity-wrapper {
@@ -561,7 +579,12 @@
             <span class="hud-value gold" id="hudScore">0</span>
         </div>
 
-        <div class="hud-pill">
+        <div class="hud-pill hidden-mode" id="hudTimePill">
+            <span class="hud-label" data-i18n="hudTime">Tiempo</span>
+            <span class="hud-value time" id="hudTime">60</span>
+        </div>
+
+        <div class="hud-pill" id="hudLevelPill">
             <span class="hud-label" data-i18n="hudLevel">Nivel</span>
             <span class="hud-value" id="hudLevel">1</span>
         </div>
@@ -617,8 +640,13 @@
                 <span data-i18n="record">🏆 Récord:</span>
                 <span id="startHighScore">0</span>
             </div>
+            <div class="record-badge time-record">
+                <span data-i18n="timeRecord">⏱️ Contrarreloj:</span>
+                <span id="startTimeHighScore">0</span>
+            </div>
 
             <button class="btn-primary" id="btnPlay" data-i18n="play">¡JUGAR AHORA!</button>
+            <button class="btn-primary btn-timeattack" id="btnTimeAttack" data-i18n="timeAttack">⏱️ CONTRARRELOJ (60 s)</button>
             <button class="btn-secondary" id="btnSoundToggle">🔊 Sonido: ACTIVADO</button>
             <button class="btn-secondary" id="btnSpecials" data-i18n="specialsButton">✨ Burbujas especiales</button>
             <button class="btn-secondary" id="btnMusicToggle">🎵 Música: ACTIVADA</button>
@@ -698,6 +726,13 @@
                 hudLevel: 'Nivel',
                 hudCombo: 'Combo',
                 hudBubbles: 'Burbujas',
+                hudTime: 'Tiempo',
+                timeRecord: '⏱️ Contrarreloj:',
+                timeAttack: '⏱️ CONTRARRELOJ (60 s)',
+                timeUpTitle: '¡Se acabó el tiempo!',
+                timeUpReason: 'Modo contrarreloj: así te fue en 60 segundos.',
+                timeUpFloating: '¡TIEMPO!',
+                timeAttackStart: '⏱️ ¡60 segundos! Revienta todas las parejas que puedas',
                 pauseTitle: 'Pausar juego (P)',
                 startSubtitle: 'Toca <strong>dos burbujas seguidas del mismo color</strong> para hacerlas explotar. ¡Cuidado! Si tocas un color distinto, <strong>pierdes al instante</strong>.',
                 record: '🏆 Récord:',
@@ -764,6 +799,13 @@
                 hudLevel: 'Level',
                 hudCombo: 'Combo',
                 hudBubbles: 'Bubbles',
+                hudTime: 'Time',
+                timeRecord: '⏱️ Time attack:',
+                timeAttack: '⏱️ TIME ATTACK (60 s)',
+                timeUpTitle: 'Time\'s up!',
+                timeUpReason: 'Time attack: here\'s how you did in 60 seconds.',
+                timeUpFloating: 'TIME!',
+                timeAttackStart: '⏱️ 60 seconds! Pop as many pairs as you can',
                 pauseTitle: 'Pause game (P)',
                 startSubtitle: 'Tap <strong>two bubbles of the same color in a row</strong> to pop them. Careful! If you tap a different color, <strong>you lose instantly</strong>.',
                 record: '🏆 Best:',
@@ -1485,6 +1527,13 @@
 
         let gameState = 'START'; // START, PLAYING, PAUSED, GAMEOVER
         let highScore = parseInt(localStorage.getItem('bubblePopHighScore') || '0', 10);
+        // Modo de juego: 'normal' o 'timeattack' (contrarreloj de 60 segundos)
+        const TIME_ATTACK_SECONDS = 60;
+        let gameMode = 'normal';
+        let timeLeft = 0;
+        let timeTickShown = -1;   // último segundo en que sonó el aviso de los segundos finales
+        let timeHighScore = 0;
+        try { timeHighScore = parseInt(localStorage.getItem('bubblePopTimeHighScore') || '0', 10) || 0; } catch (e) { /* sin localStorage */ }
 
         // Estadísticas de partida
         let score = 0;
@@ -2188,6 +2237,20 @@
 
             const modeCfg = GAME;
 
+            // Contrarreloj: el tiempo corre siempre (también con hielo o cámara lenta)
+            if (gameMode === 'timeattack' && !tutorialActive) {
+                timeLeft = Math.max(0, timeLeft - dt);
+                const secs = Math.ceil(timeLeft);
+                if (secs <= 5 && secs > 0 && secs !== timeTickShown) {
+                    timeTickShown = secs;
+                    sound.playTick(secs % 2 === 0);
+                }
+                if (timeLeft <= 0) {
+                    triggerTimeUp();
+                    return;
+                }
+            }
+
             // Modo arcoíris ("todo vale") en marcha
             if (rainbowActive > 0) {
                 rainbowActive = Math.max(0, rainbowActive - dt);
@@ -2870,12 +2933,28 @@
         const hudCapacityTextEl = document.getElementById('hudCapacityText');
         const hudCapacityFillEl = document.getElementById('hudCapacityFill');
         const dangerVignetteEl = document.getElementById('dangerVignette');
+        const hudTimeEl = document.getElementById('hudTime');
+        const hudTimePillEl = document.getElementById('hudTimePill');
+        const hudLevelPillEl = document.getElementById('hudLevelPill');
+
+        // Muestra el reloj (contrarreloj) o el nivel (modo normal) en el HUD
+        function applyModeHUD() {
+            const timed = gameMode === 'timeattack';
+            hudTimePillEl.classList.toggle('hidden-mode', !timed);
+            hudLevelPillEl.classList.toggle('hidden-mode', timed);
+            hudTimePillEl.classList.remove('time-low');
+        }
 
         function updateHUD() {
             const modeCfg = GAME;
             hudScoreEl.textContent = formatNumber(score);
             hudLevelEl.textContent = level;
             hudComboEl.textContent = `x${combo}`;
+            if (gameMode === 'timeattack') {
+                const secs = Math.ceil(timeLeft);
+                hudTimeEl.textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+                hudTimePillEl.classList.toggle('time-low', secs <= 10);
+            }
 
             const ratio = Math.min(1, Math.max(screenFillRatio(), bubbles.length / modeCfg.maxBubbles));
 
@@ -2992,6 +3071,7 @@
 
         // Al pulsar "Jugar": primero una pareja de práctica con el mensaje de ayuda
         function startTutorial() {
+            gameMode = 'normal';
             startNewGame();
             tutorialActive = true;
             hudEl.classList.add('hidden');
@@ -3071,6 +3151,9 @@
             rainbowActive = 0;
             rainbowHintShown = false;
             precisionStreak = 0;
+            timeLeft = TIME_ATTACK_SECONDS;
+            timeTickShown = -1;
+            applyModeHUD();
             hideIceMessage();
 
             bubbles = [];
@@ -3093,6 +3176,23 @@
             showOverlay(null);
             hudEl.classList.remove('hidden');
             updateHUD();
+            if (gameMode === 'timeattack') showSpecialHint(t('timeAttackStart'));
+        }
+
+        // Contrarreloj: se acaba el tiempo
+        function triggerTimeUp() {
+            floatingTexts.push({
+                x: width / 2, y: height / 2, vy: -20,
+                text: t('timeUpFloating'), color: '#7ee8ff', stroke: '#0b1026',
+                alpha: 1, scale: 1.6, life: 1
+            });
+            sound.playLevelUp();
+            triggerGameOver('timeup');
+        }
+
+        function startTimeAttack() {
+            gameMode = 'timeattack';
+            startNewGame();
         }
 
         function colorLabel(name) {
@@ -3142,7 +3242,12 @@
             const emojiEl = document.getElementById('gameOverEmoji');
             const reasonEl = document.getElementById('gameOverReason');
 
-            if (reason === 'wrong_color') {
+            if (reason === 'timeup') {
+                emojiEl.textContent = '⏱️🫧';
+                titleEl.textContent = t('timeUpTitle');
+                reasonEl.textContent = t('timeUpReason');
+                reasonEl.style.display = 'block';
+            } else if (reason === 'wrong_color') {
                 emojiEl.textContent = '❌🫧';
                 titleEl.textContent = t('wrongColorTitle');
                 reasonEl.textContent = t('wrongColorReason', { c1: colorLabel(color1), c2: colorLabel(color2) });
@@ -3154,15 +3259,26 @@
                 reasonEl.style.display = 'block';
             }
 
-            const isNewRecord = score > highScore;
+            // Cada modo guarda su propio récord
+            const timed = gameMode === 'timeattack';
+            const best = timed ? timeHighScore : highScore;
+            const isNewRecord = score > best;
             if (isNewRecord) {
-                highScore = score;
-                localStorage.setItem('bubblePopHighScore', String(highScore));
+                try {
+                    if (timed) {
+                        timeHighScore = score;
+                        localStorage.setItem('bubblePopTimeHighScore', String(score));
+                    } else {
+                        highScore = score;
+                        localStorage.setItem('bubblePopHighScore', String(score));
+                    }
+                } catch (e) { /* localStorage no disponible */ }
             }
 
             document.getElementById('startHighScore').textContent = formatNumber(highScore);
+            document.getElementById('startTimeHighScore').textContent = formatNumber(timeHighScore);
             document.getElementById('statFinalScore').textContent = formatNumber(score);
-            document.getElementById('statBestScore').textContent = formatNumber(highScore);
+            document.getElementById('statBestScore').textContent = formatNumber(timed ? timeHighScore : highScore);
             document.getElementById('statMaxCombo').textContent = `x${maxCombo}`;
             document.getElementById('statPoppedLevel').textContent = `${poppedCount} / ${t('levelShort')}${level}`;
             document.getElementById('newRecordBanner').style.display = isNewRecord ? 'block' : 'none';
@@ -3220,6 +3336,7 @@
 
             updateSoundButtons();
             document.getElementById('startHighScore').textContent = formatNumber(highScore);
+            document.getElementById('startTimeHighScore').textContent = formatNumber(timeHighScore);
         }
 
         function setLanguage(lang) {
@@ -3253,6 +3370,7 @@
 
         // Botones Inicio
         document.getElementById('btnPlay').addEventListener('click', startTutorial);
+        document.getElementById('btnTimeAttack').addEventListener('click', startTimeAttack);
         document.getElementById('btnSoundToggle').addEventListener('click', () => {
             sound.enabled = !sound.enabled;
             updateSoundButtons();
