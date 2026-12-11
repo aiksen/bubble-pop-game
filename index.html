@@ -246,6 +246,13 @@
             transition: opacity 0.25s ease;
         }
 
+        /* En las pantallas de menú el velo es más ligero para ver las burbujas del fondo */
+        .overlay.menu-bg {
+            background: rgba(10, 14, 34, 0.5);
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
+        }
+
         .overlay.hidden {
             display: none;
         }
@@ -617,7 +624,7 @@
     <canvas id="gameCanvas"></canvas>
 
     <!-- PANTALLA DE IDIOMA (PRIMERA INTERFAZ) -->
-    <section class="overlay" id="screenLanguage">
+    <section class="overlay menu-bg" id="screenLanguage">
         <div class="card" style="max-width: 380px;">
             <h1 class="logo-title">Bubble Pop!</h1>
             <h2 style="font-size: 24px; margin-top: 8px;">Idioma · Language</h2>
@@ -629,7 +636,7 @@
     </section>
 
     <!-- PANTALLA DE INICIO -->
-    <section class="overlay hidden" id="screenStart">
+    <section class="overlay menu-bg hidden" id="screenStart">
         <div class="card">
             <h1 class="logo-title">Bubble Pop!</h1>
             <p class="subtitle" data-i18n-html="startSubtitle">
@@ -658,7 +665,7 @@
     </section>
 
     <!-- PANTALLA DE BURBUJAS ESPECIALES -->
-    <section class="overlay hidden" id="screenSpecials">
+    <section class="overlay menu-bg hidden" id="screenSpecials">
         <div class="card specials-card">
             <h2 style="font-size: 28px; margin-bottom: 6px;" data-i18n="specialsTitle">✨ Burbujas especiales</h2>
             <p class="subtitle" data-i18n="specialsSubtitle">Aparecen de vez en cuando a medida que subes de nivel.</p>
@@ -1258,19 +1265,6 @@
                 if (!on && this.playing) this.stop();
                 if (!this.playing) return;
 
-                // En los menús, de vez en cuando suena una burbuja reventando, muy suave
-                if (inMenu) {
-                    if (this.nextMenuPop === undefined || this.nextMenuPop < this.ctx.currentTime - 1) {
-                        this.nextMenuPop = this.ctx.currentTime + 1 + Math.random() * 2;
-                    }
-                    while (this.nextMenuPop < this.ctx.currentTime + 0.2) {
-                        this.softPop(this.nextMenuPop);
-                        // A veces dos seguidas, como una pareja
-                        if (Math.random() < 0.35) this.softPop(this.nextMenuPop + 0.14 + Math.random() * 0.1);
-                        this.nextMenuPop += 1.4 + Math.random() * 2.8;
-                    }
-                }
-
                 this.wantedTier = MusicEngine.tierForLevel(lvl);
                 if (muffled !== this.muffled) {
                     this.muffled = muffled;
@@ -1330,6 +1324,7 @@
 
             // Burbuja reventando muy suave (para el fondo de los menús)
             softPop(t) {
+                if (!this.playing) return;
                 const ctx = this.ctx;
                 const osc = ctx.createOscillator();
                 const g = ctx.createGain();
@@ -1577,6 +1572,9 @@
         let shockwaves = [];
         let floatingTexts = [];
         let bgAmbientBubbles = [];
+        let menuBubbles = [];      // burbujas que aparecen y revientan solas detrás de los menús
+        let menuPopTimer = 1.2;    // cuenta atrás para la próxima pareja que revienta en el menú
+        let menuPopQueue = [];     // segunda burbuja de la pareja, que revienta un instante después
 
         // Control de tiempo y generación
         let lastTime = 0;
@@ -2022,8 +2020,8 @@
                 });
             }
 
-            // Indicador visual fugaz "POP!" y puntos
-            floatingTexts.push({
+            // Indicador visual fugaz "POP!" y puntos (en el menú no se muestra)
+            if (textLabel) floatingTexts.push({
                 x,
                 y: y - 8,
                 vy: -65,
@@ -2235,6 +2233,135 @@
         /* ==========================================================================
            8. ACTUALIZACIÓN DE FÍSICA Y ESTADO POR FOTOGRAMA
            ========================================================================== */
+        // Partículas, ondas y textos de las explosiones (en el juego y en los menús)
+        function updateEffects(dt) {
+                // Actualizar partículas
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+                    p.x += p.vx * dt;
+                    p.y += p.vy * dt;
+                    p.vx *= 0.94;
+                    p.vy *= 0.94;
+                    p.life -= dt;
+                    p.alpha = Math.max(0, p.life / 0.6);
+                    if (p.life <= 0) particles.splice(i, 1);
+                }
+
+                // Actualizar ondas expansivas
+                for (let i = shockwaves.length - 1; i >= 0; i--) {
+                    const sw = shockwaves[i];
+                    sw.r += (sw.maxR - sw.r) * 10 * dt;
+                    sw.alpha -= 2.4 * dt;
+                    if (sw.alpha <= 0) shockwaves.splice(i, 1);
+                }
+
+                // Actualizar textos flotantes
+                for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                    const ft = floatingTexts[i];
+                    ft.y += ft.vy * dt;
+                    ft.life -= dt;
+                    ft.alpha = Math.min(1, ft.life * 1.8);
+                    if (ft.life <= 0) floatingTexts.splice(i, 1);
+                }
+        }
+
+        /* --------------------------------------------------------------------------
+           Burbujas del menú: aparecen y revientan solas, en parejas del mismo color,
+           con la misma explosión que en el juego y el sonido suave de la música del menú.
+           Se dibujan en el lienzo, detrás de las pantallas, así que no se pueden tocar.
+           -------------------------------------------------------------------------- */
+        function menuBubbleTarget() {
+            return Math.max(3, Math.min(5, Math.round((width * height) / 160000))); // número de parejas
+        }
+
+        function spawnMenuBubble(color) {
+            const radius = 24 + Math.random() * 18;
+            // Mejor donde se vean: fuera de la tarjeta del menú si hay sitio
+            const cardEl = document.querySelector('.overlay:not(.hidden) .card');
+            const card = cardEl ? cardEl.getBoundingClientRect() : null;
+            const behindCard = (x, y) => card && x > card.left - radius && x < card.right + radius && y > card.top - radius && y < card.bottom + radius;
+            let x = 0, y = 0;
+            for (let attempt = 0; attempt < 30; attempt++) {
+                x = radius + 10 + Math.random() * Math.max(20, width - (radius + 10) * 2);
+                y = radius + 10 + Math.random() * Math.max(20, height - (radius + 10) * 2);
+                const crowded = menuBubbles.some(o => Math.hypot(o.x - x, o.y - y) < o.radius + radius + 20);
+                if (!crowded && (attempt >= 20 || !behindCard(x, y))) break;
+            }
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 14 + Math.random() * 16;
+            const b = {
+                id: nextBubbleId++,
+                x, y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                radius,
+                scale: 0.1,
+                grow: -Math.random() * 0.6, // pequeño retraso para que no aparezcan a la vez
+                color,
+                wobblePhase: Math.random() * Math.PI * 2,
+                wobbleSpeed: 2.5 + Math.random() * 2
+            };
+            menuBubbles.push(b);
+            return b;
+        }
+
+        function spawnMenuPair() {
+            const used = menuBubbles.map(b => b.color.name);
+            const free = BUBBLE_COLORS.filter(c => !used.includes(c.name));
+            const pool = free.length ? free : BUBBLE_COLORS;
+            const color = pool[Math.floor(Math.random() * pool.length)];
+            spawnMenuBubble(color);
+            spawnMenuBubble(color);
+        }
+
+        function popMenuBubble(b) {
+            const idx = menuBubbles.indexOf(b);
+            if (idx === -1) return;
+            menuBubbles.splice(idx, 1);
+            createPopEffects(b.x, b.y, b.color, b.radius, null);
+            // El sonido suave sale justo cuando se ve reventar (solo si la música del menú suena)
+            if (music.playing) music.softPop(music.ctx.currentTime + 0.01);
+        }
+
+        function updateMenuBubbles(dt) {
+            while (menuBubbles.length < menuBubbleTarget() * 2) spawnMenuPair();
+
+            menuBubbles.forEach(b => {
+                b.grow += dt;
+                if (b.grow > 0) b.scale += (1 - b.scale) * Math.min(1, dt * 5);
+                b.wobblePhase += b.wobbleSpeed * dt;
+                b.x += b.vx * dt;
+                b.y += b.vy * dt;
+                if (b.x < b.radius) { b.x = b.radius; b.vx = Math.abs(b.vx); }
+                if (b.x > width - b.radius) { b.x = width - b.radius; b.vx = -Math.abs(b.vx); }
+                if (b.y < b.radius) { b.y = b.radius; b.vy = Math.abs(b.vy); }
+                if (b.y > height - b.radius) { b.y = height - b.radius; b.vy = -Math.abs(b.vy); }
+            });
+
+            // Segunda burbuja de la pareja
+            for (let i = menuPopQueue.length - 1; i >= 0; i--) {
+                const q = menuPopQueue[i];
+                q.delay -= dt;
+                if (q.delay <= 0) {
+                    popMenuBubble(q.bubble);
+                    menuPopQueue.splice(i, 1);
+                }
+            }
+
+            // De vez en cuando revienta una pareja que ya terminó de aparecer
+            menuPopTimer -= dt;
+            if (menuPopTimer <= 0 && menuPopQueue.length === 0) {
+                menuPopTimer = 1.4 + Math.random() * 2.8;
+                const ready = menuBubbles.filter(b => b.scale > 0.95);
+                const first = ready[Math.floor(Math.random() * ready.length)];
+                if (first) {
+                    const second = ready.find(o => o !== first && o.color.name === first.color.name);
+                    popMenuBubble(first);
+                    if (second) menuPopQueue.push({ bubble: second, delay: 0.16 + Math.random() * 0.1 });
+                }
+            }
+        }
+
         function update(dt) {
             // Animar burbujas decorativas del fondo siempre
             bgAmbientBubbles.forEach(ab => {
@@ -2247,6 +2374,13 @@
 
             if (shakeTime > 0) {
                 shakeTime = Math.max(0, shakeTime - dt);
+            }
+
+            // En los menús: burbujas que aparecen y revientan solas
+            if (gameState === 'START') {
+                updateMenuBubbles(dt);
+                updateEffects(dt);
+                return;
             }
 
             if (gameState !== 'PLAYING') return;
@@ -2472,34 +2606,7 @@
 
             }
 
-            // Actualizar partículas
-            for (let i = particles.length - 1; i >= 0; i--) {
-                const p = particles[i];
-                p.x += p.vx * dt;
-                p.y += p.vy * dt;
-                p.vx *= 0.94;
-                p.vy *= 0.94;
-                p.life -= dt;
-                p.alpha = Math.max(0, p.life / 0.6);
-                if (p.life <= 0) particles.splice(i, 1);
-            }
-
-            // Actualizar ondas expansivas
-            for (let i = shockwaves.length - 1; i >= 0; i--) {
-                const sw = shockwaves[i];
-                sw.r += (sw.maxR - sw.r) * 10 * dt;
-                sw.alpha -= 2.4 * dt;
-                if (sw.alpha <= 0) shockwaves.splice(i, 1);
-            }
-
-            // Actualizar textos flotantes
-            for (let i = floatingTexts.length - 1; i >= 0; i--) {
-                const ft = floatingTexts[i];
-                ft.y += ft.vy * dt;
-                ft.life -= dt;
-                ft.alpha = Math.min(1, ft.life * 1.8);
-                if (ft.life <= 0) floatingTexts.splice(i, 1);
-            }
+            updateEffects(dt);
 
             updateHUD();
 
@@ -2786,6 +2893,11 @@
                 ctx.lineWidth = 1.5;
                 ctx.stroke();
             });
+
+            // 1b. Burbujas del menú (detrás de las pantallas de inicio)
+            if (gameState === 'START') {
+                menuBubbles.forEach(drawBubble);
+            }
 
             // 2. Línea conectora sutil si hay una burbuja seleccionada
             if (selectedBubble && gameState === 'PLAYING') {
