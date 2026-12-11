@@ -246,6 +246,18 @@
             transition: opacity 0.25s ease;
         }
 
+        /* Si la tarjeta no cabe (pantallas bajas), se puede desplazar sin cortar la parte de arriba */
+        .overlay { overflow-y: auto; align-items: flex-start; }
+        .overlay > .card { margin: auto; }
+        @media (max-height: 700px) {
+            #screenStart .card { padding: 18px 20px; }
+            #screenStart .logo-title { font-size: 36px; }
+            #screenStart .subtitle { margin-bottom: 10px; }
+            #screenStart .record-badge { margin-bottom: 12px; }
+            #screenStart .btn-primary { padding: 12px 20px; margin-bottom: 8px; }
+            #screenStart .btn-secondary { padding: 9px 16px; margin-top: 4px; }
+        }
+
         /* En las pantallas de menú el velo es más ligero para ver las burbujas del fondo */
         .overlay.menu-bg {
             background: rgba(10, 14, 34, 0.5);
@@ -557,6 +569,75 @@
             margin-top: 10px;
         }
 
+        /* Nombre del jugador y ranking */
+        .player-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1.5px solid rgba(255, 255, 255, 0.25);
+            color: #fff;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 14px;
+            font-weight: 600;
+            padding: 5px 14px;
+            border-radius: 99px;
+            cursor: pointer;
+            margin: 0 0 14px;
+        }
+        .player-chip:hover { background: rgba(255, 255, 255, 0.16); }
+        .name-input {
+            width: 100%;
+            padding: 14px 16px;
+            border-radius: 16px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            background: rgba(0, 0, 0, 0.3);
+            color: #fff;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 20px;
+            font-weight: 600;
+            text-align: center;
+            margin: 6px 0 8px;
+            outline: none;
+        }
+        .name-input:focus { border-color: #72efdd; }
+        .name-error { color: #ff8fa3; font-size: 13px; min-height: 18px; margin-bottom: 8px; }
+        .save-status { font-size: 13px; font-weight: 600; color: #93a3d1; min-height: 18px; margin: -10px 0 12px; }
+        .save-status.ok { color: #06d6a0; }
+        .save-status.fail { color: #ff8fa3; }
+        .game-over-player { font-size: 15px; font-weight: 700; color: #fff; margin-bottom: 8px; }
+        .rank-card { max-width: 460px; max-height: calc(100vh - 40px); overflow-y: auto; }
+        .rank-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+        .rank-tab {
+            padding: 10px 8px;
+            border-radius: 14px;
+            border: 1.5px solid rgba(255, 255, 255, 0.22);
+            background: rgba(255, 255, 255, 0.06);
+            color: #fff;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .rank-tab.active { background: rgba(255, 209, 102, 0.2); border-color: var(--gold); color: var(--gold); }
+        .rank-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; text-align: left; min-height: 60px; }
+        .rank-row {
+            display: grid;
+            grid-template-columns: 34px 1fr auto;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 14px;
+            padding: 8px 12px;
+        }
+        .rank-row.me { border-color: #72efdd; background: rgba(114, 239, 221, 0.12); }
+        .rank-pos { font-size: 18px; font-weight: 700; text-align: center; }
+        .rank-name { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .rank-date { display: block; font-size: 11px; font-weight: 500; color: #93a3d1; }
+        .rank-score { font-size: 17px; font-weight: 700; color: var(--gold); }
+        .rank-empty { text-align: center; color: #93a3d1; font-size: 14px; padding: 16px 0; }
+
         @media (max-width: 520px) {
             .hud {
                 padding: 8px 10px;
@@ -639,6 +720,7 @@
     <section class="overlay menu-bg hidden" id="screenStart">
         <div class="card">
             <h1 class="logo-title">Bubble Pop!</h1>
+            <button class="player-chip" id="btnPlayerName">👤 <span id="playerNameLabel"></span> ✏️</button>
             <p class="subtitle" data-i18n-html="startSubtitle">
                 Toca <strong>dos burbujas seguidas del mismo color</strong> para hacerlas explotar. ¡Cuidado! Si tocas un color distinto, <strong>pierdes al instante</strong>.
             </p>
@@ -655,12 +737,38 @@
             <button class="btn-primary" id="btnPlay" data-i18n="play">¡JUGAR AHORA!</button>
             <button class="btn-primary btn-timeattack" id="btnTimeAttack" data-i18n="timeAttack">⏱️ CONTRARRELOJ (60 s)</button>
             <button class="btn-secondary" id="btnSoundToggle">🔊 Sonido: ACTIVADO</button>
+            <button class="btn-secondary" id="btnRankings" data-i18n="rankingsButton">🏆 Rankings</button>
             <button class="btn-secondary" id="btnSpecials" data-i18n="specialsButton">✨ Burbujas especiales</button>
             <button class="btn-secondary" id="btnMusicToggle">🎵 Música: ACTIVADA</button>
             <button class="btn-secondary" id="btnChangeLanguage" data-i18n="changeLanguage">🌐 Idioma: Español</button>
 
             <p class="tip-text" data-i18n="tip">Consejo: ¡Revienta 3 parejas seguidas y rápidas para multiplicar tus puntos!</p>
             <p class="studio-credit">Blanka Studios.</p>
+        </div>
+    </section>
+
+    <!-- PANTALLA DE NOMBRE DEL JUGADOR -->
+    <section class="overlay menu-bg hidden" id="screenName">
+        <div class="card" style="max-width: 380px;">
+            <h2 style="font-size: 26px; margin-bottom: 6px;" data-i18n="nameTitle">¿Cómo te llamas?</h2>
+            <p class="subtitle" data-i18n="nameSubtitle">Tu nombre aparecerá en el ranking.</p>
+            <input class="name-input" id="nameInput" type="text" maxlength="16" autocomplete="nickname" data-i18n-placeholder="namePlaceholder" placeholder="Tu nombre">
+            <div class="name-error" id="nameError"></div>
+            <button class="btn-primary" id="btnNameOk" data-i18n="nameOk">¡Listo!</button>
+            <button class="btn-secondary" id="btnNameBack" data-i18n="back">← Volver</button>
+        </div>
+    </section>
+
+    <!-- PANTALLA DE RANKINGS -->
+    <section class="overlay menu-bg hidden" id="screenRankings">
+        <div class="card rank-card">
+            <h2 style="font-size: 28px; margin-bottom: 4px;" data-i18n="rankingsTitle">🏆 Rankings</h2>
+            <div class="rank-tabs">
+                <button class="rank-tab active" data-mode="normal" data-i18n="rankNormal">Normal</button>
+                <button class="rank-tab" data-mode="timeattack" data-i18n="rankTime">⏱️ Contrarreloj</button>
+            </div>
+            <div class="rank-list" id="rankList"></div>
+            <button class="btn-primary" id="btnRankingsBack" data-i18n="back">← Volver</button>
         </div>
     </section>
 
@@ -697,6 +805,7 @@
             <p class="subtitle" id="newRecordBanner" data-i18n="newRecord" style="color: #ffd166; font-weight: 700; display: none;">
                 ★ ¡NUEVO RÉCORD PERSONAL! ★
             </p>
+            <div class="game-over-player" id="gameOverPlayer"></div>
 
             <div class="stats-grid">
                 <div class="stat-box">
@@ -717,6 +826,7 @@
                 </div>
             </div>
 
+            <div class="save-status" id="saveStatus"></div>
             <button class="btn-primary" id="btnPlayAgain" data-i18n="playAgain">↻ Jugar de Nuevo</button>
             <button class="btn-secondary" id="btnGameOverMenu" data-i18n="mainMenu">⌂ Menú Principal</button>
         </div>
@@ -729,6 +839,22 @@
         const I18N = {
             es: {
                 pageTitle: 'Bubble Pop! - Juego Arcade',
+                rankingsButton: '🏆 Rankings',
+                rankingsTitle: '🏆 Rankings',
+                rankNormal: 'Normal',
+                rankTime: '⏱️ Contrarreloj',
+                rankLoading: 'Cargando ranking…',
+                rankEmpty: 'Todavía no hay puntajes. ¡Sé el primero!',
+                rankError: 'No se pudo cargar el ranking. Revisa tu conexión.',
+                rankOff: 'El ranking todavía no está activado.',
+                nameTitle: '¿Cómo te llamas?',
+                nameSubtitle: 'Tu nombre aparecerá en el ranking.',
+                namePlaceholder: 'Tu nombre',
+                nameOk: '¡Listo!',
+                nameEmpty: 'Escribe tu nombre para jugar.',
+                saving: 'Guardando en el ranking…',
+                saved: '✓ Guardado en el ranking',
+                saveFail: 'No se pudo guardar (sin conexión)',
                 hudScore: 'Puntos',
                 hudLevel: 'Nivel',
                 hudCombo: 'Combo',
@@ -802,6 +928,22 @@
             },
             en: {
                 pageTitle: 'Bubble Pop! - Arcade Game',
+                rankingsButton: '🏆 Rankings',
+                rankingsTitle: '🏆 Rankings',
+                rankNormal: 'Normal',
+                rankTime: '⏱️ Time attack',
+                rankLoading: 'Loading rankings…',
+                rankEmpty: 'No scores yet. Be the first!',
+                rankError: 'Couldn\'t load the rankings. Check your connection.',
+                rankOff: 'Rankings are not turned on yet.',
+                nameTitle: 'What\'s your name?',
+                nameSubtitle: 'Your name will show up in the rankings.',
+                namePlaceholder: 'Your name',
+                nameOk: 'Done!',
+                nameEmpty: 'Type your name to play.',
+                saving: 'Saving to the rankings…',
+                saved: '✓ Saved to the rankings',
+                saveFail: 'Couldn\'t save (no connection)',
                 hudScore: 'Score',
                 hudLevel: 'Level',
                 hudCombo: 'Combo',
@@ -876,6 +1018,13 @@
         };
 
         const LOCALES = { es: 'es-ES', en: 'en-US' };
+
+        /* ==========================================================================
+           RANKING EN LÍNEA (Google Sheets)
+           Pega aquí la URL de la aplicación web de Google Apps Script.
+           Si se deja vacía, el juego funciona igual pero sin ranking en línea.
+           ========================================================================== */
+        const SCORES_URL = '';
 
         function loadSavedLanguage() {
             try {
@@ -3180,7 +3329,7 @@
         }
 
         function showOverlay(id) {
-            ['screenLanguage', 'screenStart', 'screenSpecials', 'screenPause', 'screenGameOver'].forEach(screenId => {
+            ['screenLanguage', 'screenStart', 'screenName', 'screenRankings', 'screenSpecials', 'screenPause', 'screenGameOver'].forEach(screenId => {
                 document.getElementById(screenId).classList.add('hidden');
             });
             if (id) {
@@ -3412,8 +3561,10 @@
             document.getElementById('statMaxCombo').textContent = `x${maxCombo}`;
             document.getElementById('statPoppedLevel').textContent = `${poppedCount} / ${t('levelShort')}${level}`;
             document.getElementById('newRecordBanner').style.display = isNewRecord ? 'block' : 'none';
+            document.getElementById('gameOverPlayer').textContent = playerName ? `👤 ${playerName}` : '';
 
             showOverlay('screenGameOver');
+            submitScore();
         }
 
         function togglePause() {
@@ -3456,6 +3607,9 @@
             document.querySelectorAll('[data-i18n-html]').forEach(el => {
                 el.innerHTML = t(el.dataset.i18nHtml);
             });
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                el.placeholder = t(el.dataset.i18nPlaceholder);
+            });
             document.querySelectorAll('[data-i18n-title]').forEach(el => {
                 el.title = t(el.dataset.i18nTitle);
                 el.setAttribute('aria-label', t(el.dataset.i18nTitle));
@@ -3479,9 +3633,159 @@
         }
 
         /* ==========================================================================
+           NOMBRE DEL JUGADOR Y RANKING
+           ========================================================================== */
+        function cleanName(raw) {
+            return String(raw || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+        }
+
+        let playerName = '';
+        try { playerName = cleanName(localStorage.getItem('bubblePopPlayerName')); } catch (e) { /* sin localStorage */ }
+        let afterNameAction = null;
+
+        function updatePlayerLabel() {
+            document.getElementById('playerNameLabel').textContent = playerName || '—';
+            document.getElementById('btnPlayerName').style.display = playerName ? '' : 'none';
+        }
+
+        // Pide el nombre (si hace falta) y luego sigue con la acción indicada
+        function askName(next) {
+            afterNameAction = next || null;
+            const input = document.getElementById('nameInput');
+            input.value = playerName;
+            document.getElementById('nameError').textContent = '';
+            showOverlay('screenName');
+            setTimeout(() => input.focus(), 50);
+        }
+
+        function confirmName() {
+            const name = cleanName(document.getElementById('nameInput').value);
+            if (!name) {
+                document.getElementById('nameError').textContent = t('nameEmpty');
+                return;
+            }
+            playerName = name;
+            try { localStorage.setItem('bubblePopPlayerName', name); } catch (e) { /* sin localStorage */ }
+            updatePlayerLabel();
+            const next = afterNameAction;
+            afterNameAction = null;
+            document.getElementById('nameInput').blur();
+            if (next) next(); else { sound.playSelect(); showOverlay('screenStart'); }
+        }
+
+        function withName(action) {
+            return () => {
+                if (playerName) action();
+                else { sound.init(); sound.playSelect(); askName(action); }
+            };
+        }
+
+        // Guarda el resultado final en la planilla, sin que el jugador haga nada
+        function submitScore() {
+            const statusEl = document.getElementById('saveStatus');
+            statusEl.className = 'save-status';
+            statusEl.textContent = '';
+            if (!SCORES_URL || !playerName || score <= 0) return;
+
+            statusEl.textContent = t('saving');
+            const payload = {
+                name: playerName,
+                score: score,
+                mode: gameMode === 'timeattack' ? 'timeattack' : 'normal',
+                level: level,
+                combo: maxCombo,
+                popped: poppedCount,
+                lang: currentLang
+            };
+            // text/plain evita la verificación previa (CORS) de Google Apps Script
+            fetch(SCORES_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(payload)
+            })
+                .then(r => r.json())
+                .then(res => {
+                    if (!res || !res.ok) throw new Error('rechazado');
+                    statusEl.className = 'save-status ok';
+                    statusEl.textContent = t('saved');
+                })
+                .catch(() => {
+                    statusEl.className = 'save-status fail';
+                    statusEl.textContent = t('saveFail');
+                });
+        }
+
+        let rankMode = 'normal';
+        let rankData = null;
+        let rankRequest = 0;
+
+        function formatRankDate(iso) {
+            const d = new Date(iso);
+            if (isNaN(d)) return '';
+            return d.toLocaleDateString(LOCALES[currentLang] || 'es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) +
+                ' · ' + d.toLocaleTimeString(LOCALES[currentLang] || 'es-ES', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function renderRankings(message) {
+            const list = document.getElementById('rankList');
+            document.querySelectorAll('#screenRankings .rank-tab').forEach(tab => {
+                tab.classList.toggle('active', tab.dataset.mode === rankMode);
+            });
+            list.innerHTML = '';
+            const rows = rankData && rankData[rankMode];
+            if (message || !rows || rows.length === 0) {
+                const p = document.createElement('div');
+                p.className = 'rank-empty';
+                p.textContent = message || t('rankEmpty');
+                list.appendChild(p);
+                return;
+            }
+            const medals = ['🥇', '🥈', '🥉'];
+            rows.forEach((row, i) => {
+                const el = document.createElement('div');
+                el.className = 'rank-row' + (playerName && row.name === playerName ? ' me' : '');
+                const pos = document.createElement('div');
+                pos.className = 'rank-pos';
+                pos.textContent = medals[i] || String(i + 1);
+                const name = document.createElement('div');
+                name.className = 'rank-name';
+                name.textContent = row.name;
+                const date = document.createElement('span');
+                date.className = 'rank-date';
+                date.textContent = formatRankDate(row.date);
+                name.appendChild(date);
+                const sc = document.createElement('div');
+                sc.className = 'rank-score';
+                sc.textContent = formatNumber(Number(row.score) || 0);
+                el.append(pos, name, sc);
+                list.appendChild(el);
+            });
+        }
+
+        function openRankings() {
+            sound.playSelect();
+            showOverlay('screenRankings');
+            if (!SCORES_URL) { renderRankings(t('rankOff')); return; }
+            renderRankings(t('rankLoading'));
+            const req = ++rankRequest;
+            fetch(SCORES_URL + '?top=20&t=' + Date.now())
+                .then(r => r.json())
+                .then(data => {
+                    if (req !== rankRequest) return;
+                    rankData = data;
+                    renderRankings();
+                })
+                .catch(() => {
+                    if (req !== rankRequest) return;
+                    renderRankings(t('rankError'));
+                });
+        }
+
+        /* ==========================================================================
            11. ENLACE DE CONTROLES DE INTERFAZ Y TECLADO
            ========================================================================== */
         applyLanguage();
+        updatePlayerLabel();
 
         // Pantalla de idioma: al elegir, se guarda y se pasa al menú principal
         document.querySelectorAll('#screenLanguage .lang-btn').forEach(btn => {
@@ -3499,8 +3803,41 @@
 
 
         // Botones Inicio
-        document.getElementById('btnPlay').addEventListener('click', startTutorial);
-        document.getElementById('btnTimeAttack').addEventListener('click', startTimeAttack);
+        document.getElementById('btnPlay').addEventListener('click', withName(startTutorial));
+        document.getElementById('btnTimeAttack').addEventListener('click', withName(startTimeAttack));
+
+        // Nombre del jugador
+        document.getElementById('btnPlayerName').addEventListener('click', () => {
+            sound.playSelect();
+            askName(null);
+        });
+        document.getElementById('btnNameOk').addEventListener('click', confirmName);
+        document.getElementById('nameInput').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') confirmName();
+        });
+        document.getElementById('nameInput').addEventListener('input', () => {
+            document.getElementById('nameError').textContent = '';
+        });
+        document.getElementById('btnNameBack').addEventListener('click', () => {
+            afterNameAction = null;
+            sound.playSelect();
+            showOverlay('screenStart');
+        });
+
+        // Rankings
+        document.getElementById('btnRankings').addEventListener('click', openRankings);
+        document.getElementById('btnRankingsBack').addEventListener('click', () => {
+            sound.playSelect();
+            showOverlay('screenStart');
+        });
+        document.querySelectorAll('#screenRankings .rank-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                sound.playSelect();
+                rankMode = tab.dataset.mode;
+                if (rankData) renderRankings();
+                else document.querySelectorAll('#screenRankings .rank-tab').forEach(x => x.classList.toggle('active', x.dataset.mode === rankMode));
+            });
+        });
         document.getElementById('btnSoundToggle').addEventListener('click', () => {
             sound.enabled = !sound.enabled;
             updateSoundButtons();
