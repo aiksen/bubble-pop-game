@@ -468,6 +468,56 @@
             100% { transform: translateX(-50%) scale(1); }
         }
 
+        /* Pantalla de burbujas especiales */
+        .specials-card {
+            max-width: 460px;
+            max-height: calc(100vh - 40px);
+            overflow-y: auto;
+        }
+
+        .specials-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin: 14px 0 16px;
+            text-align: left;
+        }
+
+        .special-item {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 16px;
+            padding: 10px 12px;
+        }
+
+        .special-item canvas {
+            flex: 0 0 auto;
+            width: 72px;
+            height: 72px;
+        }
+
+        .special-item h3 {
+            font-size: 17px;
+            margin-bottom: 2px;
+        }
+
+        .special-item p {
+            font-size: 13px;
+            line-height: 1.35;
+            color: #c9d3f2;
+        }
+
+        .special-item .special-level {
+            display: inline-block;
+            margin-top: 4px;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--gold);
+        }
+
         .tip-text {
             font-size: 12px;
             color: #93a3d1;
@@ -562,10 +612,21 @@
 
             <button class="btn-primary" id="btnPlay" data-i18n="play">¡JUGAR AHORA!</button>
             <button class="btn-secondary" id="btnSoundToggle">🔊 Sonido: ACTIVADO</button>
+            <button class="btn-secondary" id="btnSpecials" data-i18n="specialsButton">✨ Burbujas especiales</button>
             <button class="btn-secondary" id="btnMusicToggle">🎵 Música: ACTIVADA</button>
             <button class="btn-secondary" id="btnChangeLanguage" data-i18n="changeLanguage">🌐 Idioma: Español</button>
 
             <p class="tip-text" data-i18n="tip">Consejo: ¡Revienta 3 parejas seguidas y rápidas para multiplicar tus puntos!</p>
+        </div>
+    </section>
+
+    <!-- PANTALLA DE BURBUJAS ESPECIALES -->
+    <section class="overlay hidden" id="screenSpecials">
+        <div class="card specials-card">
+            <h2 style="font-size: 28px; margin-bottom: 6px;" data-i18n="specialsTitle">✨ Burbujas especiales</h2>
+            <p class="subtitle" data-i18n="specialsSubtitle">Aparecen de vez en cuando a medida que subes de nivel.</p>
+            <div class="specials-list" id="specialsList"></div>
+            <button class="btn-primary" id="btnSpecialsBack" data-i18n="back">← Volver</button>
         </div>
     </section>
 
@@ -637,6 +698,18 @@
                 musicOn: '🎵 Música: ACTIVADA',
                 musicOff: '🎵 Música: DESACTIVADA',
                 changeLanguage: '🌐 Idioma: Español',
+                specialsButton: '✨ Burbujas especiales',
+                specialsTitle: '✨ Burbujas especiales',
+                specialsSubtitle: 'Aparecen de vez en cuando a medida que subes de nivel.',
+                back: '← Volver',
+                fromLevel: 'Desde el nivel {n}',
+                specials: {
+                    hielo: ['Hielo', 'Salen en pareja. Al reventarlas se congela el tiempo 3 segundos: no salen burbujas nuevas y las demás se quedan quietas.'],
+                    oro: ['Golden Bubbles', 'Salen en pareja y brillan. Revienta las dos para ganar 500 puntos extra. Desaparecen a los 7 segundos.'],
+                    reloj: ['Reloj', 'Salen en pareja y parpadean. Tienes 6 segundos: si las revientas, ganas 200 puntos y todo va más lento 2 segundos. Si no, salen 5 burbujas más.'],
+                    arcoiris: ['Rainbow Bubble', 'Sale sola. Tócala una vez y durante 3 segundos puedes reventar cualquier burbuja en cualquier orden sin perder.'],
+                    bomba: ['Bomba', 'Salen en pareja. Al reventar las dos, explotan todas las burbujas de la pantalla.']
+                },
                 tip: 'Consejo: ¡Revienta 3 parejas seguidas y rápidas para multiplicar tus puntos!',
                 pausedTitle: 'Juego en Pausa',
                 pausedSubtitle: 'Tómate un respiro antes de seguir explotando burbujas.',
@@ -691,6 +764,18 @@
                 musicOn: '🎵 Music: ON',
                 musicOff: '🎵 Music: OFF',
                 changeLanguage: '🌐 Language: English',
+                specialsButton: '✨ Special bubbles',
+                specialsTitle: '✨ Special bubbles',
+                specialsSubtitle: 'They show up now and then as you level up.',
+                back: '← Back',
+                fromLevel: 'From level {n}',
+                specials: {
+                    hielo: ['Ice', 'Comes in pairs. Pop them to freeze time for 3 seconds: no new bubbles appear and the rest stand still.'],
+                    oro: ['Golden Bubbles', 'Come in pairs and shine. Pop both to earn 500 extra points. They vanish after 7 seconds.'],
+                    reloj: ['Clock', 'Come in pairs and blink. You have 6 seconds: pop them for 200 points and 2 seconds of slow motion. If not, 5 more bubbles appear.'],
+                    arcoiris: ['Rainbow Bubble', 'Comes alone. Tap it once and for 3 seconds you can pop any bubble in any order without losing.'],
+                    bomba: ['Bomb', 'Comes in pairs. Pop both and every bubble on the screen explodes.']
+                },
                 tip: 'Tip: Pop 3 quick pairs in a row to multiply your score!',
                 pausedTitle: 'Game Paused',
                 pausedSubtitle: 'Take a breather before popping more bubbles.',
@@ -1339,7 +1424,7 @@
            3. ESTADO DEL JUEGO Y VARIABLES GLOBALES
            ========================================================================== */
         const canvas = document.getElementById('gameCanvas');
-        const ctx = canvas.getContext('2d');
+        let ctx = canvas.getContext('2d'); // se cambia un momento para dibujar las vistas previas
 
         let width = window.innerWidth;
         let height = window.innerHeight;
@@ -2708,6 +2793,7 @@
 
             update(dt);
             render();
+            renderSpecialsPreviews(dt);
             music.update(gameState === 'PLAYING', level, freezeTimer > 0 || slowTimer > 0);
 
             requestAnimationFrame(gameLoop);
@@ -2746,8 +2832,86 @@
             }
         }
 
+        // Lista de burbujas especiales para la pantalla de ayuda, con el nivel en que aparecen
+        function specialsInfo() {
+            const lvl = popped => Math.floor(popped / 10) + 1;
+            return [
+                { key: 'oro', color: GOLDEN_COLOR, level: lvl(GAME.goldenPoppedToStart) },
+                { key: 'hielo', color: ICE_COLOR, level: lvl(GAME.icePoppedToStart) },
+                { key: 'reloj', color: CLOCK_COLOR, level: lvl(GAME.clockPoppedToStart) },
+                { key: 'arcoiris', color: RAINBOW_COLOR, level: lvl(GAME.rainbowPoppedToStart) },
+                { key: 'bomba', color: BOMB_COLOR, level: lvl(GAME.bombPoppedToStart) }
+            ].sort((a, b) => a.level - b.level);
+        }
+
+        let specialsPreviews = [];
+
+        function buildSpecialsScreen() {
+            const list = document.getElementById('specialsList');
+            list.innerHTML = '';
+            specialsPreviews = [];
+            const texts = t('specials');
+            specialsInfo().forEach(info => {
+                const [name, desc] = texts[info.key];
+                const item = document.createElement('div');
+                item.className = 'special-item';
+                const cv = document.createElement('canvas');
+                const pr = Math.min(window.devicePixelRatio || 1, 2);
+                cv.width = 72 * pr;
+                cv.height = 72 * pr;
+                const body = document.createElement('div');
+                const h = document.createElement('h3');
+                h.textContent = name;
+                const pEl = document.createElement('p');
+                pEl.textContent = desc;
+                const lv = document.createElement('span');
+                lv.className = 'special-level';
+                lv.textContent = '⭐ ' + t('fromLevel', { n: info.level });
+                body.append(h, pEl, lv);
+                item.append(cv, body);
+                list.appendChild(item);
+                specialsPreviews.push({
+                    canvas: cv,
+                    pr,
+                    bubble: {
+                        id: -1 - specialsPreviews.length,
+                        x: 36, y: 36, radius: 23, scale: 1,
+                        color: info.color,
+                        wobblePhase: Math.random() * Math.PI * 2,
+                        wobbleSpeed: 2.5,
+                        goldenLeft: GAME.goldenLifetime,
+                        rainbowLeft: GAME.rainbowLifetime
+                    }
+                });
+            });
+        }
+
+        // Dibuja las burbujas de muestra con el mismo dibujo del juego
+        function renderSpecialsPreviews(dt) {
+            if (document.getElementById('screenSpecials').classList.contains('hidden')) return;
+            const mainCtx = ctx;
+            const savedClock = clockTimeLeft;
+            specialsPreviews.forEach(pv => {
+                const c = pv.canvas.getContext('2d');
+                c.setTransform(pv.pr, 0, 0, pv.pr, 0, 0);
+                c.clearRect(0, 0, 72, 72);
+                pv.bubble.wobblePhase += pv.bubble.wobbleSpeed * dt;
+                if (pv.bubble.color.name === CLOCK_COLOR.name) {
+                    // El reloj de muestra va dando la vuelta una y otra vez
+                    clockTimeLeft = GAME.clockTimeLimit * (1 - ((performance.now() / 1000) % GAME.clockTimeLimit) / GAME.clockTimeLimit);
+                }
+                ctx = c;
+                try {
+                    drawBubble(pv.bubble);
+                } finally {
+                    ctx = mainCtx;
+                    clockTimeLeft = savedClock;
+                }
+            });
+        }
+
         function showOverlay(id) {
-            ['screenLanguage', 'screenStart', 'screenPause', 'screenGameOver'].forEach(screenId => {
+            ['screenLanguage', 'screenStart', 'screenSpecials', 'screenPause', 'screenGameOver'].forEach(screenId => {
                 document.getElementById(screenId).classList.add('hidden');
             });
             if (id) {
@@ -3035,6 +3199,15 @@
         });
 
         document.getElementById('btnMusicToggle').addEventListener('click', toggleMusic);
+        document.getElementById('btnSpecials').addEventListener('click', () => {
+            sound.playSelect();
+            buildSpecialsScreen();
+            showOverlay('screenSpecials');
+        });
+        document.getElementById('btnSpecialsBack').addEventListener('click', () => {
+            sound.playSelect();
+            showOverlay('screenStart');
+        });
 
         // Botones Pausa
         document.getElementById('btnPauseMusic').addEventListener('click', toggleMusic);
