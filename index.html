@@ -657,13 +657,14 @@
                 slowMo: '¡MÁS LENTO!',
                 comboUp: '¡COMBO x{n}!',
                 clockFail: '¡+{n} BURBUJAS!',
+                goldenHint: '⭐ ¡Golden Bubbles! Revienta las dos y ganas 500 puntos',
                 levelUp: '¡NIVEL {level}!',
                 wrongColorFloating: '¡COLOR INCORRECTO!',
                 wrongColorTitle: '¡Color Incorrecto!',
                 wrongColorReason: 'Tocaste {c1} y luego {c2}.',
                 saturatedTitle: '¡Pantalla Llena!',
                 saturatedReason: 'Las burbujas llenaron la pantalla.',
-                colors: { rosa: 'Rosa', turquesa: 'Turquesa', dorado: 'Dorado', celeste: 'Celeste', violeta: 'Violeta', naranja: 'Naranja', hielo: 'Hielo', bomba: 'Bomba', reloj: 'Reloj' }
+                colors: { rosa: 'Rosa', turquesa: 'Turquesa', dorado: 'Dorado', celeste: 'Celeste', violeta: 'Violeta', naranja: 'Naranja', hielo: 'Hielo', bomba: 'Bomba', reloj: 'Reloj', oro: 'Golden Bubble' }
             },
             en: {
                 pageTitle: 'Bubble Pop! - Arcade Game',
@@ -702,13 +703,14 @@
                 slowMo: 'SLOW MOTION!',
                 comboUp: 'COMBO x{n}!',
                 clockFail: '+{n} BUBBLES!',
+                goldenHint: '⭐ Golden Bubbles! Pop both to win 500 points',
                 levelUp: 'LEVEL {level}!',
                 wrongColorFloating: 'WRONG COLOR!',
                 wrongColorTitle: 'Wrong Color!',
                 wrongColorReason: 'You tapped {c1} and then {c2}.',
                 saturatedTitle: 'Screen Full!',
                 saturatedReason: 'The bubbles filled the screen.',
-                colors: { rosa: 'Pink', turquesa: 'Turquoise', dorado: 'Gold', celeste: 'Blue', violeta: 'Purple', naranja: 'Orange', hielo: 'Ice', bomba: 'Bomb', reloj: 'Clock' }
+                colors: { rosa: 'Pink', turquesa: 'Turquoise', dorado: 'Gold', celeste: 'Blue', violeta: 'Purple', naranja: 'Orange', hielo: 'Ice', bomba: 'Bomb', reloj: 'Clock', oro: 'Golden Bubble' }
             }
         };
 
@@ -885,6 +887,25 @@
                 });
             }
 
+            // Campanitas brillantes al reventar la Golden Bubble
+            playGolden() {
+                if (!this.enabled) return;
+                this.init();
+                [1046.5, 1318.5, 1568, 2093].forEach((freq, idx) => {
+                    const now = this.ctx.currentTime + idx * 0.06;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.13, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.35);
+                });
+            }
+
             // Zumbido de alarma cuando se acaba el tiempo del reloj
             playClockFail() {
                 if (!this.enabled) return;
@@ -1024,6 +1045,7 @@
             { name: 'naranja',  main: '#ff7b00', light: '#ffd4ab', dark: '#8f4300', glow: 'rgba(255, 123, 0, 0.7)' }
         ];
 
+        const GOLDEN_COLOR = { name: 'oro', main: '#ffc300', light: '#fff6c4', dark: '#a86b00', glow: 'rgba(255, 200, 0, 0.95)' };
         const CLOCK_COLOR = { name: 'reloj', main: '#ff5d5d', light: '#ffc2c2', dark: '#8c1c1c', glow: 'rgba(255, 93, 93, 0.85)' };
         const BOMB_COLOR = { name: 'bomba', main: '#4a4f66', light: '#9aa0b8', dark: '#14161f', glow: 'rgba(255, 140, 40, 0.75)' };
         const ICE_COLOR = { name: 'hielo', main: '#eaf6ff', light: '#ffffff', dark: '#8fb8d8', glow: 'rgba(190, 230, 255, 0.9)' };
@@ -1063,6 +1085,12 @@
             clockSlowDuration: 2,   // segundos de cámara lenta (y sin burbujas nuevas) al reventarlas a tiempo
             clockSlowFactor: 0.35,  // velocidad de las burbujas durante la cámara lenta
             pairsPerMultiplier: 3,  // cada 3 parejas seguidas el multiplicador sube (x2, x3...)
+            // Golden Bubble: una pareja dorada que da 500 puntos al reventarla
+            goldenPoppedToStart: 20, // no sale hasta haber reventado 20 burbujas (nivel 3)
+            goldenMinWait: 30,
+            goldenMaxWait: 50,
+            goldenPoints: 500,
+            goldenLifetime: 7,       // segundos que dura la pareja en pantalla antes de desaparecer
             // Arranque didáctico: se empieza con 2 colores que salen en parejas
             // y se añade un color nuevo cada 2 parejas reventadas (hasta 6).
             startColors: 2,
@@ -1109,6 +1137,8 @@
         let clockTimer = 0;        // cuenta atrás para la próxima pareja reloj
         let clockTimeLeft = 0;     // tiempo que le queda a la pareja reloj en pantalla
         let clockHintShown = false;
+        let goldenTimer = 0;       // cuenta atrás para la próxima Golden Bubble
+        let goldenHintShown = false;
         let dangerLevel = 0;      // 0..1, qué tan cerca está la "pantalla llena"
         let tickTimer = 0;
         let tickIsTock = false;
@@ -1182,6 +1212,57 @@
                 clockHintShown = true;
                 showSpecialHint(t('clockHint'));
             }
+        }
+
+        function randomGoldenWait() {
+            return GAME.goldenMinWait + Math.random() * (GAME.goldenMaxWait - GAME.goldenMinWait);
+        }
+
+        function spawnGoldenPair() {
+            if (bubbles.length >= GAME.maxBubbles - 1) return;
+            spawnBubble(GOLDEN_COLOR);
+            spawnBubble(GOLDEN_COLOR);
+            bubbles.filter(b => b.color.name === GOLDEN_COLOR.name).forEach(g => {
+                g.radius = (Math.min(width, height) < 520 ? 0.85 : 1) * 38;
+                g.goldenLeft = GAME.goldenLifetime;
+            });
+            if (!goldenHintShown) {
+                goldenHintShown = true;
+                showSpecialHint(t('goldenHint'));
+            }
+        }
+
+        // Premio al reventar la pareja dorada
+        function goldenReward(first, second) {
+            score += GAME.goldenPoints;
+            hideIceMessage();
+            sound.playGolden();
+            [first, second].forEach(g => {
+            for (let i = 0; i < 14; i++) {
+                const ang = Math.random() * Math.PI * 2;
+                const spd = 120 + Math.random() * 220;
+                particles.push({
+                    x: g.x, y: g.y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd,
+                    r: 2 + Math.random() * 3,
+                    color: '#fff6c4',
+                    alpha: 1,
+                    life: 0.6 + Math.random() * 0.3
+                });
+            }
+            });
+            floatingTexts.push({
+                x: width / 2,
+                y: height * 0.3,
+                vy: -30,
+                text: `⭐ GOLDEN +${GAME.goldenPoints} ⭐`,
+                color: '#ffd166',
+                stroke: '#6b4200',
+                alpha: 1,
+                scale: 1.5,
+                life: 1.2
+            });
         }
 
         // Se acabó el tiempo del reloj: desaparecen y salen burbujas de castigo
@@ -1561,6 +1642,11 @@
                     });
                 }
 
+                // Pareja dorada: 500 puntos
+                if (first.color.name === GOLDEN_COLOR.name) {
+                    goldenReward(first, second);
+                }
+
                 // Pareja bomba: explotan todas
                 if (first.color.name === BOMB_COLOR.name) {
                     explodeAllBubbles();
@@ -1672,6 +1758,22 @@
                 if (bombTimer <= 0) {
                     bombTimer = randomBombWait();
                     spawnBombPair();
+                }
+            }
+
+            // Golden Bubbles: una pareja de vez en cuando que desaparece si no se revienta a tiempo
+            const goldens = bubbles.filter(b => b.color.name === GOLDEN_COLOR.name);
+            if (goldens.length) {
+                goldens.forEach(g => { g.goldenLeft -= dt; });
+                if (goldens[0].goldenLeft <= 0) {
+                    if (selectedBubble && selectedBubble.color.name === GOLDEN_COLOR.name) selectedBubble = null;
+                    bubbles = bubbles.filter(b => b.color.name !== GOLDEN_COLOR.name);
+                }
+            } else if (poppedCount >= modeCfg.goldenPoppedToStart) {
+                goldenTimer -= dt;
+                if (goldenTimer <= 0) {
+                    goldenTimer = randomGoldenWait();
+                    spawnGoldenPair();
                 }
             }
 
@@ -1865,6 +1967,22 @@
                 ctx.globalAlpha = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(performance.now() * speed));
             }
 
+            // La Golden Bubble brilla con un halo dorado y se desvanece al final
+            if (b.color.name === GOLDEN_COLOR.name) {
+                const left = b.goldenLeft ?? GAME.goldenLifetime;
+                if (left < 1.5) ctx.globalAlpha = Math.max(0.15, left / 1.5);
+                const halo = r + 8 + Math.sin(performance.now() * 0.008) * 4;
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(0, 0, halo, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(255, 214, 90, 0.75)';
+                ctx.lineWidth = 3;
+                ctx.shadowColor = '#ffd23f';
+                ctx.shadowBlur = 24;
+                ctx.stroke();
+                ctx.restore();
+            }
+
             // Halo rojo de error si forma parte del par que no coincidió
             if (isMismatched) {
                 ctx.save();
@@ -1915,6 +2033,25 @@
             ctx.stroke();
 
             ctx.shadowBlur = 0;
+
+            // Estrella brillante dentro de la Golden Bubble
+            if (b.color.name === GOLDEN_COLOR.name) {
+                ctx.save();
+                ctx.rotate(performance.now() * 0.0015);
+                const outer = r * 0.5, inner = r * 0.22;
+                ctx.beginPath();
+                for (let k = 0; k < 10; k++) {
+                    const rad = k % 2 === 0 ? outer : inner;
+                    const a = -Math.PI / 2 + (Math.PI / 5) * k;
+                    ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+                }
+                ctx.closePath();
+                ctx.fillStyle = '#fffbe6';
+                ctx.shadowColor = '#fff2a8';
+                ctx.shadowBlur = 14;
+                ctx.fill();
+                ctx.restore();
+            }
 
             // Reloj dibujado dentro de las burbujas reloj, con el tiempo que queda
             if (isClock) {
@@ -2297,6 +2434,8 @@
             clockTimer = 6 + Math.random() * 6; // la primera pareja reloj llega poco después del nivel 4
             clockTimeLeft = 0;
             clockHintShown = false;
+            goldenTimer = 5 + Math.random() * 8; // la primera llega poco después del nivel 3
+            goldenHintShown = false;
             hideIceMessage();
 
             bubbles = [];
