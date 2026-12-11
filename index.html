@@ -1865,10 +1865,41 @@
         /* ==========================================================================
            5. GENERACIÓN JUSTA Y PROGRESIVA DE BURBUJAS
            ========================================================================== */
+        // Avance que marca la dificultad (colores, especiales y nivel).
+        // En el contrarreloj se empieza como en el nivel 3 y se sube un nivel cada 15 segundos.
+        const TIME_ATTACK_START_LEVEL = 3;
+        const TIME_ATTACK_LEVEL_EVERY = 15;
+        function progressPopped() {
+            if (gameMode !== 'timeattack') return poppedCount;
+            const elapsed = TIME_ATTACK_SECONDS - timeLeft;
+            const timeLevels = (TIME_ATTACK_START_LEVEL - 1) + Math.floor(elapsed / TIME_ATTACK_LEVEL_EVERY);
+            return poppedCount + timeLevels * 10;
+        }
+
+        // Sube de nivel cada 10 burbujas de avance
+        function checkLevelUp() {
+            const newLevel = Math.floor(progressPopped() / 10) + 1;
+            if (newLevel > level) {
+                level = newLevel;
+                sound.playLevelUp();
+                floatingTexts.push({
+                    x: width / 2,
+                    y: height * 0.28,
+                    vy: -40,
+                    text: t('levelUp', { level }),
+                    color: '#ffd166',
+                    stroke: '#1b263b',
+                    alpha: 1,
+                    scale: 1.4,
+                    life: 1.1
+                });
+            }
+        }
+
         function getActiveColorPool() {
             const modeCfg = GAME;
             // Se empieza con pocos colores y se van añadiendo al reventar parejas
-            const count = Math.min(BUBBLE_COLORS.length, modeCfg.startColors + Math.floor(poppedCount / modeCfg.poppedPerNewColor));
+            const count = Math.min(BUBBLE_COLORS.length, modeCfg.startColors + Math.floor(progressPopped() / modeCfg.poppedPerNewColor));
             return colorOrder.slice(0, count);
         }
 
@@ -1889,7 +1920,7 @@
 
             // A veces se completa un par existente para que siempre haya parejas posibles,
             // pero con menos frecuencia para que no salgan seguidas del mismo color
-            const pairChance = poppedCount < GAME.introPopped ? 1 : 0.55;
+            const pairChance = progressPopped() < GAME.introPopped ? 1 : 0.55;
             if (oddColors.length > 0 && Math.random() < pairChance) {
                 return oddColors[Math.floor(Math.random() * oddColors.length)];
             }
@@ -1905,7 +1936,7 @@
             const baseScale = Math.min(width, height) < 520 ? 0.85 : 1.0;
 
             // Al empezar, tamaño mediano y cómodo para aprender
-            if (poppedCount < 6) {
+            if (progressPopped() < 6) {
                 return (34 + Math.random() * 6) * baseScale;
             }
 
@@ -2115,22 +2146,7 @@
                 }
 
                 // Subir de nivel cada 10 burbujas explotadas
-                const newLevel = Math.floor(poppedCount / 10) + 1;
-                if (newLevel > level) {
-                    level = newLevel;
-                    sound.playLevelUp();
-                    floatingTexts.push({
-                        x: width / 2,
-                        y: height * 0.28,
-                        vy: -40,
-                        text: t('levelUp', { level }),
-                        color: '#ffd166',
-                        stroke: '#1b263b',
-                        alpha: 1,
-                        scale: 1.4,
-                        life: 1.1
-                    });
-                }
+                checkLevelUp();
 
                 // Pareja reloj reventada a tiempo: puntos extra
                 if (first.color.name === CLOCK_COLOR.name) {
@@ -2249,6 +2265,7 @@
                     triggerTimeUp();
                     return;
                 }
+                checkLevelUp(); // cada 15 segundos sube el ritmo
             }
 
             // Modo arcoíris ("todo vale") en marcha
@@ -2285,7 +2302,7 @@
             } else if (!frozen && !slowed) {
             // Pareja especial de hielo de vez en cuando (no al principio)
             const iceOnScreen = bubbles.some(b => b.color.name === ICE_COLOR.name);
-            if (poppedCount >= modeCfg.icePoppedToStart && !iceOnScreen) {
+            if (progressPopped() >= modeCfg.icePoppedToStart && !iceOnScreen) {
                 iceTimer -= dt;
                 if (iceTimer <= 0) {
                     iceTimer = randomIceWait();
@@ -2295,7 +2312,7 @@
 
             // Pareja bomba, todavía más rara y más tarde
             const bombOnScreen = bubbles.some(b => b.color.name === BOMB_COLOR.name);
-            if (poppedCount >= modeCfg.bombPoppedToStart && !bombOnScreen) {
+            if (progressPopped() >= modeCfg.bombPoppedToStart && !bombOnScreen) {
                 bombTimer -= dt;
                 if (bombTimer <= 0) {
                     bombTimer = randomBombWait();
@@ -2310,7 +2327,7 @@
                 if (rainbowB.rainbowLeft <= 0) {
                     bubbles = bubbles.filter(b => b.id !== rainbowB.id);
                 }
-            } else if (poppedCount >= modeCfg.rainbowPoppedToStart && rainbowActive <= 0) {
+            } else if (progressPopped() >= modeCfg.rainbowPoppedToStart && rainbowActive <= 0) {
                 rainbowTimer -= dt;
                 if (rainbowTimer <= 0) {
                     rainbowTimer = randomRainbowWait();
@@ -2326,7 +2343,7 @@
                     if (selectedBubble && selectedBubble.color.name === GOLDEN_COLOR.name) selectedBubble = null;
                     bubbles = bubbles.filter(b => b.color.name !== GOLDEN_COLOR.name);
                 }
-            } else if (poppedCount >= modeCfg.goldenPoppedToStart) {
+            } else if (progressPopped() >= modeCfg.goldenPoppedToStart) {
                 goldenTimer -= dt;
                 if (goldenTimer <= 0) {
                     goldenTimer = randomGoldenWait();
@@ -2341,7 +2358,7 @@
                 if (clockTimeLeft <= 0) {
                     clockTimeout();
                 }
-            } else if (poppedCount >= modeCfg.clockPoppedToStart) {
+            } else if (progressPopped() >= modeCfg.clockPoppedToStart) {
                 clockTimer -= dt;
                 if (clockTimer <= 0) {
                     clockTimer = randomClockWait();
@@ -3153,6 +3170,7 @@
             precisionStreak = 0;
             timeLeft = TIME_ATTACK_SECONDS;
             timeTickShown = -1;
+            level = gameMode === 'timeattack' ? TIME_ATTACK_START_LEVEL : 1;
             applyModeHUD();
             hideIceMessage();
 
