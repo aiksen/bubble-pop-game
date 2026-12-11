@@ -449,6 +449,14 @@
             animation: tutorialPop 0.4s ease-out;
         }
 
+        .tutorial-msg.ice {
+            top: 84px;
+            font-size: 18px;
+            color: #dff3ff;
+            border-color: #9fd8ff;
+            box-shadow: 0 0 24px rgba(160, 216, 255, 0.45);
+        }
+
         @keyframes tutorialIn {
             from { opacity: 0; transform: translate(-50%, -12px); }
             to { opacity: 1; transform: translate(-50%, 0); }
@@ -520,6 +528,9 @@
 
     <!-- MENSAJE DEL TUTORIAL -->
     <div class="tutorial-msg hidden" id="tutorialMsg" role="status" aria-live="polite"></div>
+
+    <!-- AVISO DE BURBUJAS ESPECIALES -->
+    <div class="tutorial-msg ice hidden" id="iceMsg" role="status" aria-live="polite"></div>
 
     <!-- LIENZO INTERACTIVO -->
     <canvas id="gameCanvas"></canvas>
@@ -637,13 +648,15 @@
                 playAgain: '↻ Jugar de Nuevo',
                 tutorialPrompt: 'Presiona dos burbujas seguidas del mismo color',
                 tutorialDone: '¡Listo, ahora a jugar!',
+                iceHint: '❄️ ¡Burbujas especiales! Si las presionas congelas el tiempo por 3 segundos',
+                frozen: '¡TIEMPO CONGELADO!',
                 levelUp: '¡NIVEL {level}!',
                 wrongColorFloating: '¡COLOR INCORRECTO!',
                 wrongColorTitle: '¡Color Incorrecto!',
                 wrongColorReason: 'Tocaste {c1} y luego {c2}.',
                 saturatedTitle: '¡Pantalla Llena!',
                 saturatedReason: 'Las burbujas llenaron la pantalla.',
-                colors: { rosa: 'Rosa', turquesa: 'Turquesa', dorado: 'Dorado', celeste: 'Celeste', violeta: 'Violeta', naranja: 'Naranja' }
+                colors: { rosa: 'Rosa', turquesa: 'Turquesa', dorado: 'Dorado', celeste: 'Celeste', violeta: 'Violeta', naranja: 'Naranja', hielo: 'Hielo' }
             },
             en: {
                 pageTitle: 'Bubble Pop! - Arcade Game',
@@ -673,13 +686,15 @@
                 playAgain: '↻ Play Again',
                 tutorialPrompt: 'Tap two bubbles of the same color in a row',
                 tutorialDone: 'Done, now let\'s play!',
+                iceHint: '❄️ Special bubbles! Tap them to freeze time for 3 seconds',
+                frozen: 'TIME FROZEN!',
                 levelUp: 'LEVEL {level}!',
                 wrongColorFloating: 'WRONG COLOR!',
                 wrongColorTitle: 'Wrong Color!',
                 wrongColorReason: 'You tapped {c1} and then {c2}.',
                 saturatedTitle: 'Screen Full!',
                 saturatedReason: 'The bubbles filled the screen.',
-                colors: { rosa: 'Pink', turquesa: 'Turquoise', dorado: 'Gold', celeste: 'Blue', violeta: 'Purple', naranja: 'Orange' }
+                colors: { rosa: 'Pink', turquesa: 'Turquoise', dorado: 'Gold', celeste: 'Blue', violeta: 'Purple', naranja: 'Orange', hielo: 'Ice' }
             }
         };
 
@@ -856,6 +871,25 @@
                 });
             }
 
+            // Sonido cristalino de congelación
+            playFreeze() {
+                if (!this.enabled) return;
+                this.init();
+                [1568, 2093, 2637, 3136].forEach((freq, idx) => {
+                    const now = this.ctx.currentTime + idx * 0.05;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.09, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.5);
+                });
+            }
+
             // Tic tac de reloj cuando la pantalla se está llenando
             playTick(isTock = false) {
                 if (!this.enabled) return;
@@ -916,6 +950,8 @@
             { name: 'naranja',  main: '#ff7b00', light: '#ffd4ab', dark: '#8f4300', glow: 'rgba(255, 123, 0, 0.7)' }
         ];
 
+        const ICE_COLOR = { name: 'hielo', main: '#eaf6ff', light: '#ffffff', dark: '#8fb8d8', glow: 'rgba(190, 230, 255, 0.9)' };
+
         // Un único ritmo para todos: empieza tranquilo y se acelera
         // a medida que el jugador explota burbujas (sube de nivel).
         const GAME = {
@@ -931,6 +967,11 @@
             // del área de juego (0.5 = la mitad, que ya se ve repleta)
             fullCoverage: 0.5,
             warningAt: 0.7,        // aviso rojo y tic tac al 70% de "llena"
+            // Burbujas especiales de hielo: una pareja blanca que congela el tiempo
+            icePoppedToStart: 24,  // no salen hasta haber reventado 24 burbujas (nivel 3)
+            iceMinWait: 18,        // segundos mínimos entre una pareja de hielo y la siguiente
+            iceMaxWait: 30,
+            freezeDuration: 3,     // segundos de tiempo congelado
             // Arranque didáctico: se empieza con 2 colores que salen en parejas
             // y se añade un color nuevo cada 2 parejas reventadas (hasta 6).
             startColors: 2,
@@ -966,6 +1007,10 @@
         let mismatchPair = null; // Guarda las 2 burbujas en conflicto antes del Game Over
         let shakeTime = 0;
         let gameOverTimeout = null;
+        let freezeTimer = 0;      // > 0 mientras el tiempo está congelado
+        let iceTimer = 0;         // cuenta atrás para la próxima pareja de hielo
+        let iceHintShown = false; // el aviso se muestra la primera vez en cada partida
+        let iceMsgTimeout = null;
         let dangerLevel = 0;      // 0..1, qué tan cerca está la "pantalla llena"
         let tickTimer = 0;
         let tickIsTock = false;
@@ -990,6 +1035,31 @@
             let covered = 0;
             for (const b of bubbles) covered += Math.PI * b.radius * b.radius;
             return (covered / playArea) / GAME.fullCoverage;
+        }
+
+        function randomIceWait() {
+            return GAME.iceMinWait + Math.random() * (GAME.iceMaxWait - GAME.iceMinWait);
+        }
+
+        function hideIceMessage() {
+            if (iceMsgTimeout) {
+                clearTimeout(iceMsgTimeout);
+                iceMsgTimeout = null;
+            }
+            document.getElementById('iceMsg').classList.add('hidden');
+        }
+
+        function spawnIcePair() {
+            if (bubbles.length >= GAME.maxBubbles - 1) return;
+            spawnBubble(ICE_COLOR);
+            spawnBubble(ICE_COLOR);
+            if (!iceHintShown) {
+                iceHintShown = true;
+                const el = document.getElementById('iceMsg');
+                el.textContent = t('iceHint');
+                el.classList.remove('hidden');
+                iceMsgTimeout = setTimeout(hideIceMessage, 4500);
+            }
         }
 
         function randomSpawnFactor() {
@@ -1262,6 +1332,24 @@
                     });
                 }
 
+                // Pareja de hielo: congela el tiempo
+                if (first.color.name === ICE_COLOR.name) {
+                    freezeTimer = GAME.freezeDuration;
+                    hideIceMessage();
+                    sound.playFreeze();
+                    floatingTexts.push({
+                        x: width / 2,
+                        y: height * 0.36,
+                        vy: -20,
+                        text: '❄ ' + t('frozen'),
+                        color: '#dff3ff',
+                        stroke: '#14428c',
+                        alpha: 1,
+                        scale: 1.45,
+                        life: 1.4
+                    });
+                }
+
                 // Sonido POP! y efectos visuales en ambas burbujas
                 sound.playPop(combo);
                 const labelFirst = combo > 1 ? `POP! x${combo}` : 'POP!';
@@ -1306,8 +1394,14 @@
 
             const modeCfg = GAME;
 
+            // Tiempo congelado: no salen burbujas, no se mueven y el combo espera
+            const frozen = freezeTimer > 0;
+            if (frozen) {
+                freezeTimer = Math.max(0, freezeTimer - dt);
+            }
+
             // Temporizador de combo
-            if (comboTimer > 0) {
+            if (comboTimer > 0 && !frozen) {
                 comboTimer -= dt;
                 if (comboTimer <= 0) {
                     combo = 1;
@@ -1315,10 +1409,20 @@
                 }
             }
 
-            // Durante la práctica no salen burbujas nuevas
+            // Durante la práctica o con el tiempo congelado no salen burbujas nuevas
             if (tutorialActive) {
                 spawnTimer = 0;
-            } else {
+            } else if (!frozen) {
+            // Pareja especial de hielo de vez en cuando (no al principio)
+            const iceOnScreen = bubbles.some(b => b.color.name === ICE_COLOR.name);
+            if (poppedCount >= modeCfg.icePoppedToStart && !iceOnScreen) {
+                iceTimer -= dt;
+                if (iceTimer <= 0) {
+                    iceTimer = randomIceWait();
+                    spawnIcePair();
+                }
+            }
+
             // Generación progresiva de nuevas burbujas
             const currentInterval = Math.max(
                 modeCfg.minInterval,
@@ -1355,6 +1459,7 @@
             }
 
             // Actualizar física y colisiones elásticas de cada burbuja
+            if (!frozen) {
             const topBound = 76;
             const bottomBound = height - 14;
 
@@ -1422,6 +1527,8 @@
                 }
             }
 
+            }
+
             // Actualizar partículas
             for (let i = particles.length - 1; i >= 0; i--) {
                 const p = particles[i];
@@ -1454,7 +1561,7 @@
             updateHUD();
 
             // Tic tac: empieza con el aviso rojo y se acelera al acercarse al límite
-            if (dangerLevel >= GAME.warningAt && !tutorialActive) {
+            if (dangerLevel >= GAME.warningAt && !tutorialActive && !frozen) {
                 const urgency = (dangerLevel - GAME.warningAt) / (1 - GAME.warningAt); // 0..1
                 const tickInterval = 0.5 - 0.3 * Math.min(1, urgency);
                 tickTimer -= dt;
@@ -1534,6 +1641,29 @@
 
             ctx.shadowBlur = 0;
 
+            // Copo de hielo dentro de las burbujas especiales
+            if (b.color.name === ICE_COLOR.name) {
+                ctx.save();
+                ctx.strokeStyle = '#5aa9e6';
+                ctx.lineWidth = Math.max(2, r * 0.09);
+                ctx.lineCap = 'round';
+                const arm = r * 0.55;
+                for (let k = 0; k < 6; k++) {
+                    ctx.save();
+                    ctx.rotate((Math.PI / 3) * k);
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(0, -arm);
+                    ctx.moveTo(0, -arm * 0.55);
+                    ctx.lineTo(-arm * 0.22, -arm * 0.78);
+                    ctx.moveTo(0, -arm * 0.55);
+                    ctx.lineTo(arm * 0.22, -arm * 0.78);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+                ctx.restore();
+            }
+
             // Reflejo especular principal (efecto pompa de jabón / cristal)
             ctx.save();
             ctx.rotate(-Math.PI / 4);
@@ -1612,6 +1742,24 @@
             // 3. Dibujar burbujas activas
             for (let i = 0; i < bubbles.length; i++) {
                 drawBubble(bubbles[i]);
+            }
+
+            // 3b. Velo azul helado y cuenta atrás mientras el tiempo está congelado
+            if (freezeTimer > 0) {
+                ctx.save();
+                ctx.fillStyle = `rgba(160, 216, 255, ${0.10 + 0.08 * Math.min(1, freezeTimer)})`;
+                ctx.fillRect(0, 0, width, height);
+                ctx.font = "700 64px 'Fredoka', sans-serif";
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.globalAlpha = 0.85;
+                ctx.lineWidth = 6;
+                ctx.strokeStyle = '#14428c';
+                const label = '❄ ' + Math.ceil(freezeTimer);
+                ctx.strokeText(label, width / 2, height * 0.5);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillText(label, width / 2, height * 0.5);
+                ctx.restore();
             }
 
             // 4. Dibujar ondas expansivas
@@ -1783,6 +1931,10 @@
             shakeTime = 0;
             dangerLevel = 0;
             tickTimer = 0;
+            freezeTimer = 0;
+            iceTimer = 6 + Math.random() * 6; // la primera pareja llega poco después de alcanzar el nivel 3
+            iceHintShown = false;
+            hideIceMessage();
 
             bubbles = [];
             selectedBubble = null;
@@ -1841,6 +1993,8 @@
 
         function triggerGameOver(reason = 'saturated', color1 = '', color2 = '') {
             gameState = 'GAMEOVER';
+            hideIceMessage();
+            freezeTimer = 0;
             if (reason === 'saturated') {
                 sound.playGameOver();
             }
@@ -1967,6 +2121,8 @@
         document.getElementById('btnRestartFromPause').addEventListener('click', startNewGame);
         document.getElementById('btnQuitToMenu').addEventListener('click', () => {
             hideTutorialMessage();
+            hideIceMessage();
+            freezeTimer = 0;
             gameState = 'START';
             bubbles = [];
             selectedBubble = null;
