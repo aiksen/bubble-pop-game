@@ -650,13 +650,15 @@
                 tutorialDone: '¡Listo, ahora a jugar!',
                 iceHint: '❄️ ¡Burbujas especiales! Si las presionas congelas el tiempo por 3 segundos',
                 frozen: '¡TIEMPO CONGELADO!',
+                bombHint: '💣 ¡Burbujas bomba! Si presionas las dos, explotan todas las burbujas',
+                boom: '¡BOOM!',
                 levelUp: '¡NIVEL {level}!',
                 wrongColorFloating: '¡COLOR INCORRECTO!',
                 wrongColorTitle: '¡Color Incorrecto!',
                 wrongColorReason: 'Tocaste {c1} y luego {c2}.',
                 saturatedTitle: '¡Pantalla Llena!',
                 saturatedReason: 'Las burbujas llenaron la pantalla.',
-                colors: { rosa: 'Rosa', turquesa: 'Turquesa', dorado: 'Dorado', celeste: 'Celeste', violeta: 'Violeta', naranja: 'Naranja', hielo: 'Hielo' }
+                colors: { rosa: 'Rosa', turquesa: 'Turquesa', dorado: 'Dorado', celeste: 'Celeste', violeta: 'Violeta', naranja: 'Naranja', hielo: 'Hielo', bomba: 'Bomba' }
             },
             en: {
                 pageTitle: 'Bubble Pop! - Arcade Game',
@@ -688,13 +690,15 @@
                 tutorialDone: 'Done, now let\'s play!',
                 iceHint: '❄️ Special bubbles! Tap them to freeze time for 3 seconds',
                 frozen: 'TIME FROZEN!',
+                bombHint: '💣 Bomb bubbles! Tap both and every bubble explodes',
+                boom: 'BOOM!',
                 levelUp: 'LEVEL {level}!',
                 wrongColorFloating: 'WRONG COLOR!',
                 wrongColorTitle: 'Wrong Color!',
                 wrongColorReason: 'You tapped {c1} and then {c2}.',
                 saturatedTitle: 'Screen Full!',
                 saturatedReason: 'The bubbles filled the screen.',
-                colors: { rosa: 'Pink', turquesa: 'Turquoise', dorado: 'Gold', celeste: 'Blue', violeta: 'Purple', naranja: 'Orange', hielo: 'Ice' }
+                colors: { rosa: 'Pink', turquesa: 'Turquoise', dorado: 'Gold', celeste: 'Blue', violeta: 'Purple', naranja: 'Orange', hielo: 'Ice', bomba: 'Bomb' }
             }
         };
 
@@ -871,6 +875,47 @@
                 });
             }
 
+            // Explosión grave de la bomba
+            playBoom() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+
+                // Ruido que se apaga (estallido)
+                const len = Math.floor(this.ctx.sampleRate * 0.6);
+                const buffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < len; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.5);
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(1800, now);
+                filter.frequency.exponentialRampToValueAtTime(200, now + 0.5);
+                const nGain = this.ctx.createGain();
+                nGain.gain.setValueAtTime(0.5, now);
+                nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+                noise.connect(filter);
+                filter.connect(nGain);
+                nGain.connect(this.ctx.destination);
+                noise.start(now);
+
+                // Golpe grave
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(140, now);
+                osc.frequency.exponentialRampToValueAtTime(40, now + 0.45);
+                gain.gain.setValueAtTime(0.45, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.5);
+            }
+
             // Sonido cristalino de congelación
             playFreeze() {
                 if (!this.enabled) return;
@@ -950,6 +995,7 @@
             { name: 'naranja',  main: '#ff7b00', light: '#ffd4ab', dark: '#8f4300', glow: 'rgba(255, 123, 0, 0.7)' }
         ];
 
+        const BOMB_COLOR = { name: 'bomba', main: '#4a4f66', light: '#9aa0b8', dark: '#14161f', glow: 'rgba(255, 140, 40, 0.75)' };
         const ICE_COLOR = { name: 'hielo', main: '#eaf6ff', light: '#ffffff', dark: '#8fb8d8', glow: 'rgba(190, 230, 255, 0.9)' };
 
         // Un único ritmo para todos: empieza tranquilo y se acelera
@@ -972,6 +1018,11 @@
             iceMinWait: 18,        // segundos mínimos entre una pareja de hielo y la siguiente
             iceMaxWait: 30,
             freezeDuration: 3,     // segundos de tiempo congelado
+            // Burbujas bomba: una pareja que hace explotar todas las burbujas
+            bombPoppedToStart: 40, // no salen hasta haber reventado 40 burbujas (nivel 5)
+            bombMinWait: 35,       // son más raras que las de hielo
+            bombMaxWait: 55,
+            bombPointsEach: 50,    // puntos por cada burbuja que revienta la bomba
             // Arranque didáctico: se empieza con 2 colores que salen en parejas
             // y se añade un color nuevo cada 2 parejas reventadas (hasta 6).
             startColors: 2,
@@ -1011,6 +1062,8 @@
         let iceTimer = 0;         // cuenta atrás para la próxima pareja de hielo
         let iceHintShown = false; // el aviso se muestra la primera vez en cada partida
         let iceMsgTimeout = null;
+        let bombTimer = 0;         // cuenta atrás para la próxima pareja bomba
+        let bombHintShown = false;
         let dangerLevel = 0;      // 0..1, qué tan cerca está la "pantalla llena"
         let tickTimer = 0;
         let tickIsTock = false;
@@ -1049,16 +1102,59 @@
             document.getElementById('iceMsg').classList.add('hidden');
         }
 
+        function showSpecialHint(text) {
+            hideIceMessage();
+            const el = document.getElementById('iceMsg');
+            el.textContent = text;
+            el.classList.remove('hidden');
+            iceMsgTimeout = setTimeout(hideIceMessage, 4500);
+        }
+
+        function randomBombWait() {
+            return GAME.bombMinWait + Math.random() * (GAME.bombMaxWait - GAME.bombMinWait);
+        }
+
+        function spawnBombPair() {
+            if (bubbles.length >= GAME.maxBubbles - 1) return;
+            spawnBubble(BOMB_COLOR);
+            spawnBubble(BOMB_COLOR);
+            if (!bombHintShown) {
+                bombHintShown = true;
+                showSpecialHint(t('bombHint'));
+            }
+        }
+
+        // La bomba revienta todas las burbujas que quedan en pantalla
+        function explodeAllBubbles() {
+            const rest = bubbles;
+            bubbles = [];
+            rest.forEach(b => {
+                score += GAME.bombPointsEach;
+                createPopEffects(b.x, b.y, b.color, b.radius, `+${GAME.bombPointsEach}`, false);
+            });
+            hideIceMessage();
+            shakeTime = 0.45;
+            sound.playBoom();
+            floatingTexts.push({
+                x: width / 2,
+                y: height * 0.4,
+                vy: -25,
+                text: '💥 ' + t('boom'),
+                color: '#ffd166',
+                stroke: '#8f2d00',
+                alpha: 1,
+                scale: 2.0,
+                life: 1.3
+            });
+        }
+
         function spawnIcePair() {
             if (bubbles.length >= GAME.maxBubbles - 1) return;
             spawnBubble(ICE_COLOR);
             spawnBubble(ICE_COLOR);
             if (!iceHintShown) {
                 iceHintShown = true;
-                const el = document.getElementById('iceMsg');
-                el.textContent = t('iceHint');
-                el.classList.remove('hidden');
-                iceMsgTimeout = setTimeout(hideIceMessage, 4500);
+                showSpecialHint(t('iceHint'));
             }
         }
 
@@ -1332,6 +1428,11 @@
                     });
                 }
 
+                // Pareja bomba: explotan todas
+                if (first.color.name === BOMB_COLOR.name) {
+                    explodeAllBubbles();
+                }
+
                 // Pareja de hielo: congela el tiempo
                 if (first.color.name === ICE_COLOR.name) {
                     freezeTimer = GAME.freezeDuration;
@@ -1420,6 +1521,16 @@
                 if (iceTimer <= 0) {
                     iceTimer = randomIceWait();
                     spawnIcePair();
+                }
+            }
+
+            // Pareja bomba, todavía más rara y más tarde
+            const bombOnScreen = bubbles.some(b => b.color.name === BOMB_COLOR.name);
+            if (poppedCount >= modeCfg.bombPoppedToStart && !bombOnScreen) {
+                bombTimer -= dt;
+                if (bombTimer <= 0) {
+                    bombTimer = randomBombWait();
+                    spawnBombPair();
                 }
             }
 
@@ -1640,6 +1751,44 @@
             ctx.stroke();
 
             ctx.shadowBlur = 0;
+
+            // Bomba dibujada dentro de las burbujas bomba
+            if (b.color.name === BOMB_COLOR.name) {
+                ctx.save();
+                const br = r * 0.42;
+                const by = r * 0.1;
+                // Cuerpo de la bomba
+                ctx.beginPath();
+                ctx.arc(0, by, br, 0, Math.PI * 2);
+                ctx.fillStyle = '#0b0c12';
+                ctx.fill();
+                // Boquilla
+                ctx.fillStyle = '#2b2e3d';
+                ctx.fillRect(-br * 0.32, by - br * 1.18, br * 0.64, br * 0.34);
+                // Mecha
+                ctx.beginPath();
+                ctx.moveTo(0, by - br * 1.18);
+                ctx.quadraticCurveTo(br * 0.5, by - br * 1.7, br * 0.95, by - br * 1.45);
+                ctx.strokeStyle = '#c9a26b';
+                ctx.lineWidth = Math.max(2, r * 0.06);
+                ctx.lineCap = 'round';
+                ctx.stroke();
+                // Chispa que parpadea
+                const flick = 0.75 + Math.sin(performance.now() * 0.03) * 0.25;
+                ctx.beginPath();
+                ctx.arc(br * 0.95, by - br * 1.45, r * 0.12 * flick, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffb703';
+                ctx.shadowColor = '#ff7b00';
+                ctx.shadowBlur = 12;
+                ctx.fill();
+                // Brillo de la bomba
+                ctx.shadowBlur = 0;
+                ctx.beginPath();
+                ctx.arc(-br * 0.35, by - br * 0.35, br * 0.18, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+                ctx.fill();
+                ctx.restore();
+            }
 
             // Copo de hielo dentro de las burbujas especiales
             if (b.color.name === ICE_COLOR.name) {
@@ -1934,6 +2083,8 @@
             freezeTimer = 0;
             iceTimer = 6 + Math.random() * 6; // la primera pareja llega poco después de alcanzar el nivel 3
             iceHintShown = false;
+            bombTimer = 8 + Math.random() * 8; // la primera bomba llega poco después del nivel 5
+            bombHintShown = false;
             hideIceMessage();
 
             bubbles = [];
