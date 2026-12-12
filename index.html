@@ -3898,7 +3898,7 @@
                 tab.classList.toggle('active', tab.dataset.mode === rankMode);
             });
             list.innerHTML = '';
-            const rows = rankData && rankData[rankMode];
+            const rows = rankData && Array.isArray(rankData[rankMode]) ? rankData[rankMode].slice(0, 10) : null;
             if (message || !rows || rows.length === 0) {
                 const p = document.createElement('div');
                 p.className = 'rank-empty';
@@ -3934,7 +3934,7 @@
             if (!SCORES_URL) { renderRankings(t('rankOff')); return; }
             renderRankings(t('rankLoading'));
             const req = ++rankRequest;
-            fetch(SCORES_URL + '?top=20&t=' + Date.now())
+            fetch(SCORES_URL + '?top=10&t=' + Date.now())
                 .then(r => r.json())
                 .then(data => {
                     if (req !== rankRequest) return;

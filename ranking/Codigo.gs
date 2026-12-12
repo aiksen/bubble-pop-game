@@ -79,7 +79,7 @@ function doPost(e) {
 
 // El botón "Rankings" del juego lee de aquí: el mejor puntaje de cada jugador, por modo
 function doGet(e) {
-  const top = entero_(e && e.parameter && e.parameter.top, 1, 100) || 20;
+  const top = entero_(e && e.parameter && e.parameter.top, 1, 100) || 10;
   const hoja = hoja_();
   const filas = hoja.getLastRow() - 1;
   const mejores = { normal: {}, timeattack: {} };

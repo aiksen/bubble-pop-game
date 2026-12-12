@@ -18,7 +18,7 @@ Los puntajes se guardan en una planilla de Google **tuya**. Puedes verla cuando 
 Una hoja llamada **Puntajes** con una fila por partida: Fecha, Nombre, Puntaje, Modo (Normal o Contrarreloj), Nivel, Combo máximo y Burbujas reventadas. Se crea sola con la primera partida.
 
 - Si ves un puntaje falso o un nombre feo, **borra esa fila** y desaparece del ranking del juego.
-- El botón 🏆 Rankings del juego muestra el mejor puntaje de cada jugador en cada modo (los 20 primeros).
+- El botón 🏆 Rankings del juego muestra el mejor puntaje de cada jugador en cada modo (los 10 primeros).
 
 ## Filtro básico anti-trampa
 
