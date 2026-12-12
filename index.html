@@ -474,12 +474,29 @@
             animation: tutorialPop 0.4s ease-out;
         }
 
+        /* Aviso de burbujas especiales: pequeño, abajo y semitransparente
+           para que no tape las burbujas (los toques lo atraviesan) */
         .tutorial-msg.ice {
-            top: 84px;
-            font-size: 18px;
+            top: auto;
+            bottom: 14px;
+            width: max-content;
+            max-width: min(360px, calc(100% - 32px));
+            padding: 7px 14px;
+            border-radius: 14px;
+            border-width: 1px;
+            background: rgba(18, 24, 54, 0.55);
+            font-size: 13px;
+            font-weight: 600;
+            line-height: 1.25;
             color: #dff3ff;
-            border-color: #9fd8ff;
-            box-shadow: 0 0 24px rgba(160, 216, 255, 0.45);
+            border-color: rgba(159, 216, 255, 0.5);
+            box-shadow: none;
+            animation: hintIn 0.3s ease-out;
+        }
+
+        @keyframes hintIn {
+            from { opacity: 0; transform: translate(-50%, 8px); }
+            to { opacity: 1; transform: translate(-50%, 0); }
         }
 
         @keyframes tutorialIn {
@@ -1610,7 +1627,7 @@
             const el = document.getElementById('iceMsg');
             el.textContent = text;
             el.classList.remove('hidden');
-            iceMsgTimeout = setTimeout(hideIceMessage, 4500);
+            iceMsgTimeout = setTimeout(hideIceMessage, 3500);
         }
 
         function randomBombWait() {
