@@ -1501,6 +1501,7 @@
             rainbowLifetime: 6,       // segundos que dura en pantalla antes de desaparecer
             rainbowDuration: 3,       // segundos de "todo vale"
             rainbowPointsEach: 100,   // puntos por cada burbuja reventada en modo arcoíris
+            specialGap: 3,            // segundos de descanso entre un especial y el siguiente
             // Racha de precisión: parejas correctas seguidas
             precisionMilestones: [[5, 'streakPerfect'], [10, 'streakAmazing'], [20, 'streakUnstoppable']],
             // Arranque didáctico: se empieza con 2 colores que salen en parejas
@@ -1561,6 +1562,7 @@
         let rainbowTimer = 0;      // cuenta atrás para la próxima Rainbow Bubble
         let rainbowActive = 0;     // > 0 mientras dura el modo "todo vale"
         let rainbowHintShown = false;
+        let specialGap = 0;        // descanso entre un especial y el siguiente
         let precisionStreak = 0;   // parejas correctas seguidas (racha de precisión)
         let dangerLevel = 0;      // 0..1, qué tan cerca está la "pantalla llena"
         let tickTimer = 0;
@@ -1696,8 +1698,95 @@
             });
         }
 
+        // Burbujas especiales que salen en pareja
+        const PAIR_SPECIALS = [ICE_COLOR.name, BOMB_COLOR.name, CLOCK_COLOR.name, GOLDEN_COLOR.name];
+        const ALL_SPECIALS = PAIR_SPECIALS.concat([RAINBOW_COLOR.name]);
+
+        // ¿Hay alguna burbuja especial en juego? (en pantalla o con su efecto en marcha)
+        function specialInPlay() {
+            return rainbowActive > 0 || bubbles.some(b => ALL_SPECIALS.includes(b.color.name));
+        }
+
+        // Efecto al reventar una pareja especial (también desde el modo arcoíris)
+        function applySpecialPairEffect(first, second) {
+            // Pareja reloj reventada a tiempo: puntos extra
+            if (first.color.name === CLOCK_COLOR.name) {
+                clockTimeLeft = 0;
+                score += GAME.clockBonus;
+                slowTimer = GAME.clockSlowDuration;
+                hideIceMessage();
+                floatingTexts.push({
+                    x: width / 2,
+                    y: height * 0.36,
+                    vy: -30,
+                    text: `⏰ ${t('clockOk')} +${GAME.clockBonus}`,
+                    color: '#ffd166',
+                    stroke: '#5c0b0b',
+                    alpha: 1,
+                    scale: 1.4,
+                    life: 1.2
+                });
+            }
+
+            if (first.color.name === CLOCK_COLOR.name) {
+                floatingTexts.push({
+                    x: width / 2,
+                    y: height * 0.36 + 44,
+                    vy: -30,
+                    text: '🐢 ' + t('slowMo'),
+                    color: '#ffffff',
+                    stroke: '#5c3b00',
+                    alpha: 1,
+                    scale: 1.2,
+                    life: 1.4
+                });
+            }
+
+            // Pareja dorada: 500 puntos
+            if (first.color.name === GOLDEN_COLOR.name) {
+                goldenReward(first, second);
+            }
+
+            // Pareja bomba: explotan todas
+            if (first.color.name === BOMB_COLOR.name) {
+                explodeAllBubbles();
+            }
+
+            // Pareja de hielo: congela el tiempo
+            if (first.color.name === ICE_COLOR.name) {
+                freezeTimer = GAME.freezeDuration;
+                hideIceMessage();
+                sound.playFreeze();
+                floatingTexts.push({
+                    x: width / 2,
+                    y: height * 0.36,
+                    vy: -20,
+                    text: '❄ ' + t('frozen'),
+                    color: '#dff3ff',
+                    stroke: '#14428c',
+                    alpha: 1,
+                    scale: 1.45,
+                    life: 1.4
+                });
+            }
+        }
+
         // En modo arcoíris cada toque revienta la burbuja sin necesidad de pareja
         function rainbowPop(b) {
+            // Si es una burbuja especial de pareja, revientan las dos y su efecto funciona
+            // (por ejemplo, la bomba hace explotar todas las burbujas)
+            if (PAIR_SPECIALS.includes(b.color.name)) {
+                const partner = bubbles.find(x => x.id !== b.id && x.color.name === b.color.name) || b;
+                bubbles = bubbles.filter(x => x.id !== b.id && x.id !== partner.id);
+                score += GAME.rainbowPointsEach * (partner === b ? 1 : 2);
+                poppedCount += partner === b ? 1 : 2;
+                createPopEffects(b.x, b.y, b.color, b.radius, `+${GAME.rainbowPointsEach}`, false);
+                if (partner !== b) createPopEffects(partner.x, partner.y, partner.color, partner.radius, `+${GAME.rainbowPointsEach}`, true);
+                applySpecialPairEffect(b, partner);
+                sound.playPop(Math.min(10, Math.floor(poppedCount / 2)));
+                updateHUD();
+                return;
+            }
             bubbles = bubbles.filter(x => x.id !== b.id);
             score += GAME.rainbowPointsEach;
             poppedCount += 1;
@@ -2146,66 +2235,8 @@
                 // Subir de nivel cada 10 burbujas explotadas
                 checkLevelUp();
 
-                // Pareja reloj reventada a tiempo: puntos extra
-                if (first.color.name === CLOCK_COLOR.name) {
-                    clockTimeLeft = 0;
-                    score += GAME.clockBonus;
-                    slowTimer = GAME.clockSlowDuration;
-                    hideIceMessage();
-                    floatingTexts.push({
-                        x: width / 2,
-                        y: height * 0.36,
-                        vy: -30,
-                        text: `⏰ ${t('clockOk')} +${GAME.clockBonus}`,
-                        color: '#ffd166',
-                        stroke: '#5c0b0b',
-                        alpha: 1,
-                        scale: 1.4,
-                        life: 1.2
-                    });
-                }
-
-                if (first.color.name === CLOCK_COLOR.name) {
-                    floatingTexts.push({
-                        x: width / 2,
-                        y: height * 0.36 + 44,
-                        vy: -30,
-                        text: '🐢 ' + t('slowMo'),
-                        color: '#ffffff',
-                        stroke: '#5c3b00',
-                        alpha: 1,
-                        scale: 1.2,
-                        life: 1.4
-                    });
-                }
-
-                // Pareja dorada: 500 puntos
-                if (first.color.name === GOLDEN_COLOR.name) {
-                    goldenReward(first, second);
-                }
-
-                // Pareja bomba: explotan todas
-                if (first.color.name === BOMB_COLOR.name) {
-                    explodeAllBubbles();
-                }
-
-                // Pareja de hielo: congela el tiempo
-                if (first.color.name === ICE_COLOR.name) {
-                    freezeTimer = GAME.freezeDuration;
-                    hideIceMessage();
-                    sound.playFreeze();
-                    floatingTexts.push({
-                        x: width / 2,
-                        y: height * 0.36,
-                        vy: -20,
-                        text: '❄ ' + t('frozen'),
-                        color: '#dff3ff',
-                        stroke: '#14428c',
-                        alpha: 1,
-                        scale: 1.45,
-                        life: 1.4
-                    });
-                }
+                // Efecto especial de la pareja (reloj, golden, bomba, hielo)
+                applySpecialPairEffect(first, second);
 
                 // Sonido POP! y efectos visuales en ambas burbujas
                 sound.playPop(streak);
@@ -2434,42 +2465,15 @@
             if (tutorialActive) {
                 spawnTimer = 0;
             } else if (!frozen && !slowed) {
-            // Pareja especial de hielo de vez en cuando (no al principio)
-            const iceOnScreen = bubbles.some(b => b.color.name === ICE_COLOR.name);
-            if (progressPopped() >= modeCfg.icePoppedToStart && !iceOnScreen) {
-                iceTimer -= dt;
-                if (iceTimer <= 0) {
-                    iceTimer = randomIceWait();
-                    spawnIcePair();
-                }
-            }
-
-            // Pareja bomba, todavía más rara y más tarde
-            const bombOnScreen = bubbles.some(b => b.color.name === BOMB_COLOR.name);
-            if (progressPopped() >= modeCfg.bombPoppedToStart && !bombOnScreen) {
-                bombTimer -= dt;
-                if (bombTimer <= 0) {
-                    bombTimer = randomBombWait();
-                    spawnBombPair();
-                }
-            }
-
-            // Rainbow Bubble: sale sola de vez en cuando y desaparece si no se toca a tiempo
+            // Primero: el tiempo de vida de los especiales que ya están en pantalla
             const rainbowB = bubbles.find(b => b.color.name === RAINBOW_COLOR.name);
             if (rainbowB) {
                 rainbowB.rainbowLeft -= dt;
                 if (rainbowB.rainbowLeft <= 0) {
                     bubbles = bubbles.filter(b => b.id !== rainbowB.id);
                 }
-            } else if (progressPopped() >= modeCfg.rainbowPoppedToStart && rainbowActive <= 0) {
-                rainbowTimer -= dt;
-                if (rainbowTimer <= 0) {
-                    rainbowTimer = randomRainbowWait();
-                    spawnRainbowBubble();
-                }
             }
 
-            // Golden Bubbles: una pareja de vez en cuando que desaparece si no se revienta a tiempo
             const goldens = bubbles.filter(b => b.color.name === GOLDEN_COLOR.name);
             if (goldens.length) {
                 goldens.forEach(g => { g.goldenLeft -= dt; });
@@ -2477,26 +2481,34 @@
                     if (selectedBubble && selectedBubble.color.name === GOLDEN_COLOR.name) selectedBubble = null;
                     bubbles = bubbles.filter(b => b.color.name !== GOLDEN_COLOR.name);
                 }
-            } else if (progressPopped() >= modeCfg.goldenPoppedToStart) {
-                goldenTimer -= dt;
-                if (goldenTimer <= 0) {
-                    goldenTimer = randomGoldenWait();
-                    spawnGoldenPair();
-                }
             }
 
-            // Pareja reloj: sale de vez en cuando y hay que reventarla antes de que se acabe el tiempo
-            const clockOnScreen = bubbles.some(b => b.color.name === CLOCK_COLOR.name);
-            if (clockOnScreen) {
+            if (bubbles.some(b => b.color.name === CLOCK_COLOR.name)) {
                 clockTimeLeft -= dt;
                 if (clockTimeLeft <= 0) {
                     clockTimeout();
                 }
-            } else if (progressPopped() >= modeCfg.clockPoppedToStart) {
-                clockTimer -= dt;
-                if (clockTimer <= 0) {
-                    clockTimer = randomClockWait();
-                    spawnClockPair();
+            }
+
+            // Solo un tipo de burbuja especial a la vez: mientras haya uno en juego
+            // (o acabe de terminar) los demás esperan su turno
+            if (specialInPlay()) {
+                specialGap = GAME.specialGap;
+            } else if (specialGap > 0) {
+                specialGap = Math.max(0, specialGap - dt);
+            } else {
+                const p = progressPopped();
+                // Cada especial cuenta su propia espera; sale el primero que llegue a cero
+                const queue = [
+                    { ready: p >= modeCfg.icePoppedToStart, tick: () => (iceTimer -= dt) <= 0, spawn: () => { iceTimer = randomIceWait(); spawnIcePair(); } },
+                    { ready: p >= modeCfg.bombPoppedToStart, tick: () => (bombTimer -= dt) <= 0, spawn: () => { bombTimer = randomBombWait(); spawnBombPair(); } },
+                    { ready: p >= modeCfg.rainbowPoppedToStart, tick: () => (rainbowTimer -= dt) <= 0, spawn: () => { rainbowTimer = randomRainbowWait(); spawnRainbowBubble(); } },
+                    { ready: p >= modeCfg.goldenPoppedToStart, tick: () => (goldenTimer -= dt) <= 0, spawn: () => { goldenTimer = randomGoldenWait(); spawnGoldenPair(); } },
+                    { ready: p >= modeCfg.clockPoppedToStart, tick: () => (clockTimer -= dt) <= 0, spawn: () => { clockTimer = randomClockWait(); spawnClockPair(); } }
+                ];
+                const due = queue.filter(q => q.ready && q.tick());
+                if (due.length) {
+                    due[Math.floor(Math.random() * due.length)].spawn();
                 }
             }
 
@@ -3278,6 +3290,7 @@
             goldenHintShown = false;
             rainbowTimer = 6 + Math.random() * 8; // la primera llega poco después del nivel 4
             rainbowActive = 0;
+            specialGap = 0;
             rainbowHintShown = false;
             precisionStreak = 0;
             timeLeft = TIME_ATTACK_SECONDS;
