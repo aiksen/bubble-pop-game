@@ -2671,10 +2671,39 @@
         /* ==========================================================================
            9. RENDERIZADO DE BURBUJAS BRILLANTES Y EFECTOS EN CANVAS
            ========================================================================== */
+        // Color de acento de cada burbuja especial (para su aura y su anillo)
+        const SPECIAL_ACCENT = {
+            hielo: [120, 220, 255],
+            bomba: [255, 140, 40],
+            reloj: [255, 80, 80],
+            oro: [255, 205, 40]
+        };
+        function specialAccent(name, alpha, now) {
+            if (name === RAINBOW_COLOR.name) return `hsla(${(now * 0.25) % 360}, 100%, 65%, ${alpha})`;
+            const c = SPECIAL_ACCENT[name] || [255, 255, 255];
+            return `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${alpha})`;
+        }
+
+        // Estrellita de 4 puntas para los destellos de la Golden Bubble
+        function drawSparkle(x, y, size) {
+            ctx.beginPath();
+            ctx.moveTo(x, y - size);
+            ctx.quadraticCurveTo(x, y, x + size, y);
+            ctx.quadraticCurveTo(x, y, x, y + size);
+            ctx.quadraticCurveTo(x, y, x - size, y);
+            ctx.quadraticCurveTo(x, y, x, y - size);
+            ctx.fill();
+        }
+
         function drawBubble(b) {
+            const now = performance.now();
             const isSelected = selectedBubble && selectedBubble.id === b.id;
             const isMismatched = mismatchPair && (mismatchPair.first.id === b.id || mismatchPair.second.id === b.id);
-            const pulseScale = (isSelected || isMismatched) ? 1.14 + Math.sin(performance.now() * 0.016) * 0.06 : 1.0;
+            const isSpecial = ALL_SPECIALS.includes(b.color.name);
+            const isGolden = b.color.name === GOLDEN_COLOR.name;
+            // Las especiales "respiran": crecen y encogen un poco para llamar la atención
+            const specialPulse = isSpecial ? 1 + Math.sin(now * 0.007 + b.id) * 0.05 : 1;
+            const pulseScale = (isSelected || isMismatched) ? 1.14 + Math.sin(now * 0.016) * 0.06 : specialPulse;
             const wobbleX = 1 + Math.sin(b.wobblePhase) * 0.03;
             const wobbleY = 1 - Math.sin(b.wobblePhase) * 0.03;
             const r = b.radius * b.scale * pulseScale;
@@ -2690,18 +2719,32 @@
                 ctx.globalAlpha = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(performance.now() * speed));
             }
 
-            // La Golden Bubble brilla con un halo dorado y se desvanece al final
-            if (b.color.name === GOLDEN_COLOR.name) {
+            // La Golden Bubble se desvanece al final
+            if (isGolden) {
                 const left = b.goldenLeft ?? GAME.goldenLifetime;
                 if (left < 1.5) ctx.globalAlpha = Math.max(0.15, left / 1.5);
-                const halo = r + 8 + Math.sin(performance.now() * 0.008) * 4;
+            }
+
+            // Aura y anillo giratorio de las burbujas especiales, para que se distingan a simple vista
+            if (isSpecial && !isSelected && !isMismatched) {
+                const glowPulse = 0.5 + 0.5 * Math.sin(now * 0.006 + b.id);
                 ctx.save();
+                const aura = ctx.createRadialGradient(0, 0, r * 0.85, 0, 0, r + 12);
+                aura.addColorStop(0, specialAccent(b.color.name, 0.35 + 0.35 * glowPulse, now));
+                aura.addColorStop(1, specialAccent(b.color.name, 0, now));
                 ctx.beginPath();
-                ctx.arc(0, 0, halo, 0, Math.PI * 2);
-                ctx.strokeStyle = 'rgba(255, 214, 90, 0.75)';
+                ctx.arc(0, 0, r + 12, 0, Math.PI * 2);
+                ctx.fillStyle = aura;
+                ctx.fill();
+                ctx.rotate(now * 0.0018 + b.id);
+                ctx.beginPath();
+                ctx.arc(0, 0, r + 5, 0, Math.PI * 2);
+                ctx.setLineDash([r * 0.4, r * 0.28]);
+                ctx.lineCap = 'round';
                 ctx.lineWidth = 3;
-                ctx.shadowColor = '#ffd23f';
-                ctx.shadowBlur = 24;
+                ctx.strokeStyle = specialAccent(b.color.name, 0.95, now);
+                ctx.shadowColor = specialAccent(b.color.name, 1, now);
+                ctx.shadowBlur = 10;
                 ctx.stroke();
                 ctx.restore();
             }
@@ -2734,26 +2777,61 @@
                 ctx.shadowBlur = 22;
             } else {
                 ctx.shadowColor = b.color.glow;
-                ctx.shadowBlur = 12;
+                ctx.shadowBlur = isSpecial ? 22 : 12;
             }
 
             ctx.scale(wobbleX, wobbleY);
 
             // Cuerpo principal de la burbuja con degradado esférico
             const grad = ctx.createRadialGradient(-r * 0.32, -r * 0.35, r * 0.1, 0, 0, r);
-            grad.addColorStop(0, b.color.light);
-            grad.addColorStop(0.55, b.color.main);
-            grad.addColorStop(1, b.color.dark);
+            if (isGolden) {
+                // Oro metálico: contraste fuerte entre brillo y sombra, nada que ver con la amarilla
+                grad.addColorStop(0, '#fffdf0');
+                grad.addColorStop(0.25, '#ffe066');
+                grad.addColorStop(0.55, '#f0a500');
+                grad.addColorStop(0.8, '#a86200');
+                grad.addColorStop(1, '#5a3300');
+            } else {
+                grad.addColorStop(0, b.color.light);
+                grad.addColorStop(0.55, b.color.main);
+                grad.addColorStop(1, b.color.dark);
+            }
 
             ctx.beginPath();
             ctx.arc(0, 0, r, 0, Math.PI * 2);
             ctx.fillStyle = grad;
             ctx.fill();
 
-            // Borde luminoso translúcido
-            ctx.lineWidth = isSelected ? 3 : 2;
-            ctx.strokeStyle = isSelected ? '#ffffff' : 'rgba(255, 255, 255, 0.55)';
-            ctx.stroke();
+            if (isGolden) {
+                // Doble aro de oro: uno oscuro por fuera y uno claro por dentro
+                ctx.lineWidth = Math.max(3, r * 0.12);
+                ctx.strokeStyle = '#7a4500';
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(0, 0, r - Math.max(3, r * 0.12), 0, Math.PI * 2);
+                ctx.lineWidth = Math.max(1.5, r * 0.05);
+                ctx.strokeStyle = '#fff1a8';
+                ctx.stroke();
+                // Reflejo metálico que cruza la burbuja cada poco
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(0, 0, r, 0, Math.PI * 2);
+                ctx.clip();
+                const sweep = ((now % 2200) / 2200) * 3 - 1.5; // -1.5..1.5
+                ctx.rotate(-Math.PI / 5);
+                const band = ctx.createLinearGradient(sweep * r - r * 0.3, 0, sweep * r + r * 0.3, 0);
+                band.addColorStop(0, 'rgba(255,255,255,0)');
+                band.addColorStop(0.5, 'rgba(255,255,255,0.7)');
+                band.addColorStop(1, 'rgba(255,255,255,0)');
+                ctx.fillStyle = band;
+                ctx.fillRect(-r * 2, -r * 2, r * 4, r * 4);
+                ctx.restore();
+            } else {
+                // Borde luminoso translúcido
+                ctx.lineWidth = isSelected ? 3 : (isSpecial ? 3 : 2);
+                ctx.strokeStyle = isSelected ? '#ffffff' : (isSpecial ? 'rgba(255, 255, 255, 0.9)' : 'rgba(255, 255, 255, 0.55)');
+                ctx.stroke();
+            }
 
             ctx.shadowBlur = 0;
 
@@ -2784,7 +2862,7 @@
             }
 
             // Estrella brillante dentro de la Golden Bubble
-            if (b.color.name === GOLDEN_COLOR.name) {
+            if (isGolden) {
                 ctx.save();
                 ctx.rotate(performance.now() * 0.0015);
                 const outer = r * 0.5, inner = r * 0.22;
@@ -2912,6 +2990,21 @@
             ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
             ctx.fill();
             ctx.restore();
+
+            // Destellos que titilan alrededor de la Golden Bubble
+            if (isGolden) {
+                ctx.save();
+                ctx.fillStyle = '#fffbe0';
+                ctx.shadowColor = '#ffd23f';
+                ctx.shadowBlur = 8;
+                for (let k = 0; k < 4; k++) {
+                    const a = now * 0.0012 + (Math.PI / 2) * k;
+                    const tw = Math.max(0, Math.sin(now * 0.008 + k * 1.7));
+                    if (tw < 0.05) continue;
+                    drawSparkle(Math.cos(a) * r * 0.95, Math.sin(a) * r * 0.95, r * 0.22 * tw);
+                }
+                ctx.restore();
+            }
 
             ctx.restore();
         }
