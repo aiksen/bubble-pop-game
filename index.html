@@ -387,6 +387,32 @@
             background: rgba(255, 255, 255, 0.18);
         }
 
+        /* Botón Compartir por WhatsApp (pantalla final) */
+        .btn-share {
+            width: 100%;
+            padding: 12px 20px;
+            border-radius: 16px;
+            border: none;
+            background: linear-gradient(135deg, #25d366 0%, #128c7e 100%);
+            color: #fff;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 17px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 6px 18px rgba(37, 211, 102, 0.35), inset 0 2px 0 rgba(255, 255, 255, 0.3);
+            transition: transform 0.12s, filter 0.15s;
+            margin-bottom: 6px;
+        }
+
+        .btn-share:hover {
+            filter: brightness(1.08);
+            transform: translateY(-2px);
+        }
+
+        .btn-share:active {
+            transform: translateY(2px);
+        }
+
         /* Cuadrícula de Estadísticas en Game Over */
         .stats-grid {
             display: grid;
@@ -863,6 +889,7 @@
 
             <div class="save-status" id="saveStatus"></div>
             <button class="btn-primary" id="btnPlayAgain" data-i18n="playAgain">↻ Jugar de Nuevo</button>
+            <button class="btn-share" id="btnShare" data-i18n="share">📲 Compartir por WhatsApp</button>
             <button class="btn-secondary" id="btnGameOverMenu" data-i18n="mainMenu">⌂ Menú Principal</button>
         </div>
     </section>
@@ -936,6 +963,9 @@
                 statPoppedLevel: 'Burbujas / Nivel',
                 levelShort: 'Nv.',
                 playAgain: '↻ Jugar de Nuevo',
+                share: '📲 Compartir por WhatsApp',
+                shareText: '¡Mira mi puntaje en Bubble Pop! 🫧 Hice {score} puntos. ¿Me superas?',
+                shareTextTimed: '¡Mira mi puntaje en Bubble Pop! ⏱️🫧 Hice {score} puntos en el modo contrarreloj. ¿Me superas?',
                 tutorialPrompt: 'Presiona dos burbujas seguidas del mismo color',
                 tutorialDone: '¡Listo, ahora a jugar!',
                 iceHint: '❄️ ¡Burbujas especiales! Si las presionas congelas el tiempo por 3 segundos',
@@ -1026,6 +1056,9 @@
                 statPoppedLevel: 'Bubbles / Level',
                 levelShort: 'Lv.',
                 playAgain: '↻ Play Again',
+                share: '📲 Share on WhatsApp',
+                shareText: 'Check out my score in Bubble Pop! 🫧 I got {score} points. Can you beat me?',
+                shareTextTimed: 'Check out my score in Bubble Pop! ⏱️🫧 I got {score} points in time attack mode. Can you beat me?',
                 tutorialPrompt: 'Tap two bubbles of the same color in a row',
                 tutorialDone: 'Done, now let\'s play!',
                 iceHint: '❄️ Special bubbles! Tap them to freeze time for 3 seconds',
@@ -4170,6 +4203,13 @@
 
         // Botones Game Over
         document.getElementById('btnPlayAgain').addEventListener('click', startNewGame);
+        // Compartir el puntaje por WhatsApp (abre la app en el celular o WhatsApp Web en el computador)
+        const GAME_URL = 'https://aiksen.github.io/bubble-pop-game/';
+        document.getElementById('btnShare').addEventListener('click', () => {
+            const key = gameMode === 'timeattack' ? 'shareTextTimed' : 'shareText';
+            const text = t(key, { score: formatNumber(score) }) + '\n' + GAME_URL;
+            window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+        });
         document.getElementById('btnGameOverMenu').addEventListener('click', () => {
             gameState = 'START';
             bubbles = [];
