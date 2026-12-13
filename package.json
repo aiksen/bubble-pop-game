@@ -1,0 +1,15 @@
+{
+  "name": "bubble-pop-game",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bubble Pop! como app de iPhone con Capacitor",
+  "scripts": {
+    "build": "mkdir -p www && cp index.html www/index.html",
+    "ios": "npm run build && npx cap sync ios && npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0"
+  }
+}
