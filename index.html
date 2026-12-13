@@ -634,6 +634,8 @@
             outline: none;
         }
         .name-input:focus { border-color: #72efdd; }
+        .name-input.shake { border-color: #ff8fa3; animation: nameShake 0.4s; }
+        @keyframes nameShake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
         .name-error { color: #ff8fa3; font-size: 13px; min-height: 18px; margin-bottom: 8px; }
         .save-status { font-size: 13px; font-weight: 600; color: #93a3d1; min-height: 18px; margin: -10px 0 12px; }
         .save-status.ok { color: #06d6a0; }
@@ -885,6 +887,7 @@
                 namePlaceholder: 'Tu nombre',
                 nameOk: '¡Listo!',
                 nameEmpty: 'Escribe tu nombre para jugar.',
+                nameBad: 'Ese nombre no está permitido. Escribe un nombre sin groserías ni insultos.',
                 saving: 'Guardando en el ranking…',
                 saved: '✓ Guardado en el ranking',
                 saveFail: 'No se pudo guardar (sin conexión)',
@@ -974,6 +977,7 @@
                 namePlaceholder: 'Your name',
                 nameOk: 'Done!',
                 nameEmpty: 'Type your name to play.',
+                nameBad: 'That name isn\'t allowed. Please pick a name without bad words or insults.',
                 saving: 'Saving to the rankings…',
                 saved: '✓ Saved to the rankings',
                 saveFail: 'Couldn\'t save (no connection)',
@@ -3821,8 +3825,103 @@
             return String(raw || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
         }
 
+        /* Filtro de groserías e insultos para el nombre del jugador.
+           Antes de comparar, el texto se normaliza: mayúsculas, acentos, números o
+           símbolos en vez de letras (p3n3, @), letras repetidas (peeene), espacios
+           o puntos intercalados (p.e.n.e) y letras que suenan igual (k/c, v/b, z/s, w/hu). */
+        const BadNames = (() => {
+            // Se bloquean aunque estén dentro de otra palabra ("elpene", "pico123")
+            const INSIDE = [
+                // Español (con chilenismos)
+                'pene', 'vagina', 'pichula', 'pico', 'tula', 'cojon', 'clitoris', 'semen', 'teton', 'tetona', 'tetas',
+                'poronga', 'verga', 'polla', 'pija', 'chocho', 'conchetu', 'conchesu', 'conchadesu', 'conchatu',
+                'chucha', 'chuchetu', 'ctumare', 'tumadre', 'tumare', 'putamadre', 'puta', 'puto', 'prostitut',
+                'perra', 'zorra', 'maraco', 'maricon', 'marica', 'culiao', 'culiado', 'culiar', 'culear', 'qliao',
+                'culo', 'ojete', 'mierda', 'cagon', 'cagar', 'cagada', 'follar', 'joder', 'jodete', 'carajo', 'cabron',
+                'pendejo', 'pendeja', 'malparid', 'gonorrea', 'mamon', 'mamahuevo', 'mamaguevo', 'chupalo', 'chupala',
+                'chupame', 'pajero', 'pajera', 'sacowea', 'weon', 'aweonao', 'ahueonao', 'huevon', 'guevon', 'hueon',
+                'gueon', 'webon', 'imbecil', 'idiota', 'estupid', 'tarado', 'tarada', 'retrasad', 'subnormal', 'mongol',
+                'baboso', 'babosa', 'tonto', 'tonta', 'nazi', 'hitler', 'violador', 'porno', 'sexo', 'sexy', 'sexual',
+                'orgasm', 'masturb',
+                // Inglés
+                'fuck', 'fuk', 'shit', 'bitch', 'cunt', 'pussy', 'penis', 'asshole', 'bastard', 'nigga', 'nigger',
+                'faggot', 'retard', 'whore', 'slut', 'dildo', 'boobs', 'cocksuck', 'motherf', 'wanker', 'kkk'
+            ];
+            // Solo se bloquean como palabra suelta o como nombre completo
+            const WHOLE = [
+                'wn', 'wea', 'ctm', 'csm', 'hdp', 'ql', 'qlo', 'poto', 'raja', 'paja', 'cola', 'pito', 'orto', 'maraca',
+                'concha', 'teta', 'ano', 'caca', 'coño', 'bobo', 'boba', 'mrd', 'ptm', 'dick', 'cock', 'cum', 'fag',
+                'rape', 'ass', 'tit', 'tits', 'sex', 'wtf', 'stfu', 'gtfo', 'fu'
+            ];
+            // Palabras normales que contienen alguna de las de arriba (no se bloquean)
+            const ALLOWED = [
+                'penelop', 'epico', 'tipico', 'tropico', 'topico', 'picolo', 'picor', 'pijama', 'computa', 'computo',
+                'diputa', 'diputo', 'imputa', 'reputa', 'disputa', 'disputo', 'tulio', 'tulip', 'espatula', 'capitula',
+                'escula', 'masculo', 'calculo', 'vergara', 'bergamo', 'berganza', 'maricarmen', 'maricruz', 'maricel',
+                'mongolia', 'nigeria'
+            ];
+
+            function base(raw, digitsAsLetters) {
+                let s = String(raw || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+                if (digitsAsLetters) {
+                    const leet = { '0': 'o', '1': 'i', '2': 'z', '3': 'e', '4': 'a', '5': 's', '6': 'g', '7': 't', '8': 'b', '9': 'g',
+                        '@': 'a', '$': 's', '!': 'i', '|': 'i', '€': 'e', '¡': 'i' };
+                    return s.replace(/[0-9@$!|€¡]/g, c => leet[c]);
+                }
+                return s.replace(/[0-9]/g, ' ');
+            }
+
+            // Une letras que suenan igual: ph->f, h muda, k/q->c, z->s, v->b, y->i, x->cs, ge/gi->je/ji, w->gu
+            function sound(w) {
+                return w
+                    .replace(/ph/g, 'f')
+                    .replace(/([cs])h/g, '$1\u0001')
+                    .replace(/h/g, '')
+                    .replace(/\u0001/g, 'h')
+                    .replace(/qu(?=[ei])/g, 'c')
+                    .replace(/[kq]/g, 'c')
+                    .replace(/z/g, 's')
+                    .replace(/v/g, 'b')
+                    .replace(/y/g, 'i')
+                    .replace(/x/g, 'cs')
+                    .replace(/g(?=[ei])/g, 'j')
+                    .replace(/w/g, 'gu');
+            }
+
+            // "peeeene" -> "peene" y "pene"
+            const shorten = w => [w, w.replace(/(.)\1{2,}/g, '$1$1'), w.replace(/(.)\1+/g, '$1')];
+            const prep = w => sound(base(w, false).replace(/[^a-z]/g, ''));
+            const inside = [...new Set(INSIDE.map(prep))];
+            const whole = new Set(WHOLE.map(prep));
+            const allowed = [...new Set(ALLOWED.map(prep))].sort((a, b) => b.length - a.length);
+
+            function hasBadPart(text) {
+                let rest = text;
+                allowed.forEach(a => { rest = rest.split(a).join('|'); });
+                return inside.some(w => rest.includes(w));
+            }
+
+            // true si el nombre tiene una grosería o insulto
+            function check(raw) {
+                for (const digitsAsLetters of [true, false]) {
+                    const text = base(raw, digitsAsLetters);
+                    const compact = sound(text.replace(/[^a-z]/g, ''));
+                    const words = text.split(/[^a-z]+/).filter(Boolean).map(sound);
+                    for (const w of [compact, ...words]) {
+                        for (const v of shorten(w)) {
+                            if (whole.has(v) || hasBadPart(v)) return true;
+                        }
+                    }
+                }
+                return false;
+            }
+
+            return { check };
+        })();
+
         let playerName = '';
         try { playerName = cleanName(localStorage.getItem('bubblePopPlayerName')); } catch (e) { /* sin localStorage */ }
+        if (BadNames.check(playerName)) playerName = '';  // un nombre feo guardado antes se vuelve a pedir
         let afterNameAction = null;
 
         function updatePlayerLabel() {
@@ -3846,6 +3945,15 @@
                 document.getElementById('nameError').textContent = t('nameEmpty');
                 return;
             }
+            if (BadNames.check(name)) {
+                document.getElementById('nameError').textContent = t('nameBad');
+                const input = document.getElementById('nameInput');
+                input.classList.remove('shake');
+                void input.offsetWidth;
+                input.classList.add('shake');
+                input.focus();
+                return;
+            }
             playerName = name;
             try { localStorage.setItem('bubblePopPlayerName', name); } catch (e) { /* sin localStorage */ }
             updatePlayerLabel();
@@ -3867,7 +3975,7 @@
             const statusEl = document.getElementById('saveStatus');
             statusEl.className = 'save-status';
             statusEl.textContent = '';
-            if (!SCORES_URL || !playerName || score <= 0) return;
+            if (!SCORES_URL || !playerName || BadNames.check(playerName) || score <= 0) return;
 
             statusEl.textContent = t('saving');
             const payload = {
@@ -3914,7 +4022,7 @@
                 tab.classList.toggle('active', tab.dataset.mode === rankMode);
             });
             list.innerHTML = '';
-            const rows = rankData && Array.isArray(rankData[rankMode]) ? rankData[rankMode].slice(0, 10) : null;
+            const rows = rankData && Array.isArray(rankData[rankMode]) ? rankData[rankMode].filter(row => !BadNames.check(row.name)).slice(0, 10) : null;
             if (message || !rows || rows.length === 0) {
                 const p = document.createElement('div');
                 p.className = 'rank-empty';
@@ -3950,7 +4058,7 @@
             if (!SCORES_URL) { renderRankings(t('rankOff')); return; }
             renderRankings(t('rankLoading'));
             const req = ++rankRequest;
-            fetch(SCORES_URL + '?top=10&t=' + Date.now())
+            fetch(SCORES_URL + '?top=20&t=' + Date.now())
                 .then(r => r.json())
                 .then(data => {
                     if (req !== rankRequest) return;
@@ -3999,6 +4107,7 @@
         });
         document.getElementById('nameInput').addEventListener('input', () => {
             document.getElementById('nameError').textContent = '';
+            document.getElementById('nameInput').classList.remove('shake');
         });
         document.getElementById('btnNameBack').addEventListener('click', () => {
             afterNameAction = null;
