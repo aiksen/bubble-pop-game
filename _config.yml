@@ -1,0 +1,10 @@
+# Configuración de GitHub Pages: la web solo necesita index.html.
+# La carpeta ios (app de iPhone) tiene un enlace que solo funciona en la Mac
+# y hacía fallar la publicación, así que se deja fuera.
+exclude:
+  - ios
+  - node_modules
+  - www
+  - package.json
+  - package-lock.json
+  - capacitor.config.json
