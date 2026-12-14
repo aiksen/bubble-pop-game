@@ -249,14 +249,6 @@
         /* Si la tarjeta no cabe (pantallas bajas), se puede desplazar sin cortar la parte de arriba */
         .overlay { overflow-y: auto; align-items: flex-start; }
         .overlay > .card { margin: auto; }
-        @media (max-height: 700px) {
-            #screenStart .card { padding: 18px 20px; }
-            #screenStart .logo-title { font-size: 36px; }
-            #screenStart .subtitle { margin-bottom: 10px; }
-            #screenStart .record-badge { margin-bottom: 12px; }
-            #screenStart .btn-primary { padding: 12px 20px; margin-bottom: 8px; }
-            #screenStart .btn-secondary { padding: 9px 16px; margin-top: 4px; }
-        }
 
         /* En las pantallas de menú el velo es más ligero para ver las burbujas del fondo */
         .overlay.menu-bg {
@@ -628,6 +620,152 @@
             margin-top: 10px;
         }
 
+
+        /* ==========================================================================
+           MENÚ PRINCIPAL (burbujas para jugar + barra de íconos)
+           ========================================================================== */
+        .home {
+            width: 100%;
+            max-width: 420px;
+            min-height: 100%;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+            animation: cardPopIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .home-top {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            min-height: 34px;
+        }
+        .home-top .player-chip { margin: 0; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .home-top .lang-chip { margin-left: auto; }
+        #screenStart .logo-title {
+            font-size: clamp(44px, 13vw, 62px);
+            margin: clamp(10px, 3vh, 28px) 0 0;
+        }
+        .home-bubbles {
+            position: relative;
+            flex: 1 0 auto;
+            width: 100%;
+            min-height: calc(var(--play-size) + 40px);
+            --play-size: clamp(170px, 30vh, 240px);
+            --time-size: calc(var(--play-size) * 0.54);
+        }
+        .mode-bubble {
+            position: absolute;
+            border: none;
+            border-radius: 50%;
+            color: #fff;
+            font-family: 'Fredoka', sans-serif;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.12s, filter 0.15s;
+        }
+        .mode-bubble:hover { filter: brightness(1.08); }
+        .mode-bubble:active { transform: scale(0.93) !important; }
+        .play-bubble {
+            width: var(--play-size);
+            height: var(--play-size);
+            left: calc(50% - var(--play-size) / 2);
+            top: calc(50% - var(--play-size) / 2 - 18px);
+            background: radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.95) 0 5%, #ffb3cf 13%, #ff4d8d 48%, #a31649 100%);
+            box-shadow: 0 0 50px rgba(255, 77, 141, 0.7), inset 0 -10px 30px rgba(0, 0, 0, 0.25);
+            animation: bubbleBob 3.2s ease-in-out infinite;
+        }
+        .mode-bubble-big {
+            font-size: calc(var(--play-size) * 0.17);
+            font-weight: 700;
+            line-height: 1.05;
+            text-shadow: 0 3px 0 rgba(120, 10, 50, 0.6);
+        }
+        .mode-bubble-small { font-size: 14px; font-weight: 600; opacity: 0.92; margin-top: 4px; }
+        .time-bubble {
+            width: var(--time-size);
+            height: var(--time-size);
+            left: calc(50% + var(--play-size) * 0.18);
+            top: calc(50% + var(--play-size) * 0.5 - var(--time-size) * 0.62);
+            background: radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.95) 0 5%, #b8d4ff 13%, #3a86ff 48%, #14428c 100%);
+            box-shadow: 0 0 34px rgba(58, 134, 255, 0.7), inset 0 -6px 18px rgba(0, 0, 0, 0.25);
+            animation: bubbleBob 2.6s ease-in-out -1.1s infinite;
+        }
+        .mode-bubble-icon { font-size: calc(var(--time-size) * 0.22); line-height: 1.1; }
+        .mode-bubble-label { font-size: clamp(11px, calc(var(--time-size) * 0.105), 14px); font-weight: 700; line-height: 1.1; text-shadow: 0 2px 0 rgba(10, 30, 90, 0.5); }
+        @keyframes bubbleBob {
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-8px) scale(1.02); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .play-bubble, .time-bubble { animation: none; }
+        }
+        .home-records {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+            margin: 4px 0 16px;
+        }
+        .home-records .record-badge { margin: 0; font-size: 13px; padding: 5px 14px; }
+        .home-records .record-badge.time-record { margin-left: 0; }
+        .home-bar {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            gap: 4px;
+            padding: 10px 8px;
+            border-radius: 26px;
+            background: rgba(255, 255, 255, 0.07);
+            border: 1.5px solid rgba(255, 255, 255, 0.15);
+        }
+        .bar-btn {
+            flex: 1;
+            min-width: 0;
+            background: none;
+            border: none;
+            color: #b8c4e6;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+        .bar-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 21px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1.5px solid rgba(255, 255, 255, 0.25);
+            transition: transform 0.12s, background 0.15s, opacity 0.15s;
+        }
+        .bar-btn:hover .bar-icon { background: rgba(255, 255, 255, 0.18); }
+        .bar-btn:active .bar-icon { transform: scale(0.9); }
+        .bar-btn.off .bar-icon { opacity: 0.45; }
+        .bar-btn.off { color: #6f7aa3; text-decoration: line-through; }
+        #screenStart .studio-credit { margin: 12px 0 2px; letter-spacing: 2px; color: #8892b8; }
+        .howto-text { text-align: left; color: #c9d3f2; }
+        #screenHowTo h2 { margin-bottom: 14px; }
+        @media (max-height: 640px) {
+            .bar-icon { width: 40px; height: 40px; font-size: 18px; }
+            .home-records { margin-bottom: 10px; }
+        }
+
         /* Nombre del jugador y ranking */
         .player-chip {
             display: inline-flex;
@@ -804,32 +942,58 @@
 
     <!-- PANTALLA DE INICIO -->
     <section class="overlay menu-bg hidden" id="screenStart">
-        <div class="card">
+        <div class="home">
+            <div class="home-top">
+                <button class="player-chip" id="btnPlayerName">👤 <span id="playerNameLabel"></span> ✏️</button>
+                <button class="player-chip lang-chip" id="btnChangeLanguage" data-i18n="langShort">🌐 ES</button>
+            </div>
+
             <h1 class="logo-title">Bubble Pop!</h1>
-            <button class="player-chip" id="btnPlayerName">👤 <span id="playerNameLabel"></span> ✏️</button>
-            <p class="subtitle" data-i18n-html="startSubtitle">
+
+            <div class="home-bubbles">
+                <button class="mode-bubble play-bubble" id="btnPlay">
+                    <span class="mode-bubble-big" data-i18n="menuPlay">¡JUGAR!</span>
+                    <span class="mode-bubble-small" data-i18n="menuPlayHint">toca la burbuja</span>
+                </button>
+                <button class="mode-bubble time-bubble" id="btnTimeAttack">
+                    <span class="mode-bubble-icon">⏱️</span>
+                    <span class="mode-bubble-label" data-i18n-html="menuTimeAttack">CONTRA-<br>RRELOJ</span>
+                </button>
+            </div>
+
+            <div class="home-records">
+                <div class="record-badge">
+                    <span data-i18n="record">🏆 Récord:</span>
+                    <span id="startHighScore">0</span>
+                </div>
+                <div class="record-badge time-record">
+                    <span data-i18n="timeRecord">⏱️ Contrarreloj:</span>
+                    <span id="startTimeHighScore">0</span>
+                </div>
+            </div>
+
+            <nav class="home-bar">
+                <button class="bar-btn" id="btnRankings"><span class="bar-icon">🏆</span><span data-i18n="barRanking">Ranking</span></button>
+                <button class="bar-btn" id="btnSpecials"><span class="bar-icon">✨</span><span data-i18n="barSpecials">Especiales</span></button>
+                <button class="bar-btn" id="btnSoundToggle"><span class="bar-icon" id="soundIcon">🔊</span><span data-i18n="barSound">Sonido</span></button>
+                <button class="bar-btn" id="btnMusicToggle"><span class="bar-icon">🎵</span><span data-i18n="barMusic">Música</span></button>
+                <button class="bar-btn" id="btnHowTo"><span class="bar-icon">❓</span><span data-i18n="barHowTo">Cómo jugar</span></button>
+            </nav>
+
+            <p class="studio-credit">BLANKA STUDIOS</p>
+        </div>
+    </section>
+
+    <!-- PANTALLA CÓMO JUGAR -->
+    <section class="overlay menu-bg hidden" id="screenHowTo">
+        <div class="card">
+            <h2 data-i18n="howToTitle">❓ Cómo jugar</h2>
+            <p class="subtitle howto-text" data-i18n-html="startSubtitle">
                 Toca <strong>dos burbujas seguidas del mismo color</strong> para hacerlas explotar. ¡Cuidado! Si tocas un color distinto, <strong>pierdes al instante</strong>.
             </p>
-
-            <div class="record-badge">
-                <span data-i18n="record">🏆 Récord:</span>
-                <span id="startHighScore">0</span>
-            </div>
-            <div class="record-badge time-record">
-                <span data-i18n="timeRecord">⏱️ Contrarreloj:</span>
-                <span id="startTimeHighScore">0</span>
-            </div>
-
-            <button class="btn-primary" id="btnPlay" data-i18n="play">¡JUGAR AHORA!</button>
-            <button class="btn-primary btn-timeattack" id="btnTimeAttack" data-i18n="timeAttack">⏱️ CONTRARRELOJ (60 s)</button>
-            <button class="btn-secondary" id="btnSoundToggle">🔊 Sonido: ACTIVADO</button>
-            <button class="btn-secondary" id="btnRankings" data-i18n="rankingsButton">🏆 Rankings</button>
-            <button class="btn-secondary" id="btnSpecials" data-i18n="specialsButton">✨ Burbujas especiales</button>
-            <button class="btn-secondary" id="btnMusicToggle">🎵 Música: ACTIVADA</button>
-            <button class="btn-secondary" id="btnChangeLanguage" data-i18n="changeLanguage">🌐 Idioma: Español</button>
-
-            <p class="tip-text" data-i18n="tip">Consejo: ¡Revienta 3 parejas seguidas y rápidas para multiplicar tus puntos!</p>
-            <p class="studio-credit">Blanka Studios.</p>
+            <p class="subtitle howto-text" data-i18n="howToFull">Si la pantalla se llena de burbujas, también pierdes.</p>
+            <p class="subtitle howto-text" data-i18n="tip">Consejo: ¡Revienta 3 parejas seguidas y rápidas para multiplicar tus puntos!</p>
+            <button class="btn-primary" id="btnHowToBack" data-i18n="back">← Volver</button>
         </div>
     </section>
 
@@ -976,6 +1140,17 @@
                     bomba: ['Bomba', 'Salen en pareja. Al reventar las dos, explotan todas las burbujas de la pantalla.']
                 },
                 tip: 'Consejo: ¡Revienta 3 parejas seguidas y rápidas para multiplicar tus puntos!',
+                menuPlay: '¡JUGAR!',
+                menuPlayHint: 'toca la burbuja',
+                menuTimeAttack: 'CONTRA-<br>RRELOJ',
+                langShort: '🌐 ES',
+                barRanking: 'Ranking',
+                barSpecials: 'Especiales',
+                barSound: 'Sonido',
+                barMusic: 'Música',
+                barHowTo: 'Cómo jugar',
+                howToTitle: '❓ Cómo jugar',
+                howToFull: 'Si la pantalla se llena de burbujas, también pierdes.',
                 pausedTitle: 'Juego en Pausa',
                 pausedSubtitle: 'Tómate un respiro antes de seguir explotando burbujas.',
                 resume: '▶ Continuar',
@@ -1069,6 +1244,17 @@
                     bomba: ['Bomb', 'Comes in pairs. Pop both and every bubble on the screen explodes.']
                 },
                 tip: 'Tip: Pop 3 quick pairs in a row to multiply your score!',
+                menuPlay: 'PLAY!',
+                menuPlayHint: 'tap the bubble',
+                menuTimeAttack: 'TIME<br>ATTACK',
+                langShort: '🌐 EN',
+                barRanking: 'Ranking',
+                barSpecials: 'Specials',
+                barSound: 'Sound',
+                barMusic: 'Music',
+                barHowTo: 'How to play',
+                howToTitle: '❓ How to play',
+                howToFull: 'If the screen fills up with bubbles, you also lose.',
                 pausedTitle: 'Game Paused',
                 pausedSubtitle: 'Take a breather before popping more bubbles.',
                 resume: '▶ Resume',
@@ -3572,7 +3758,7 @@
         }
 
         function showOverlay(id) {
-            ['screenLanguage', 'screenStart', 'screenName', 'screenRankings', 'screenSpecials', 'screenPause', 'screenGameOver'].forEach(screenId => {
+            ['screenLanguage', 'screenStart', 'screenHowTo', 'screenName', 'screenRankings', 'screenSpecials', 'screenPause', 'screenGameOver'].forEach(screenId => {
                 document.getElementById(screenId).classList.add('hidden');
             });
             if (id) {
@@ -3824,10 +4010,18 @@
 
         function updateSoundButtons() {
             const label = sound.enabled ? t('soundOn') : t('soundOff');
-            document.getElementById('btnSoundToggle').textContent = label;
             document.getElementById('btnPauseSound').textContent = label;
             const mLabel = music.enabled ? t('musicOn') : t('musicOff');
-            document.getElementById('btnMusicToggle').textContent = mLabel;
+            // En el menú principal son íconos: se ven tachados cuando están apagados
+            const soundBtn = document.getElementById('btnSoundToggle');
+            soundBtn.classList.toggle('off', !sound.enabled);
+            soundBtn.setAttribute('aria-label', label);
+            soundBtn.setAttribute('aria-pressed', String(sound.enabled));
+            document.getElementById('soundIcon').textContent = sound.enabled ? '🔊' : '🔇';
+            const musicBtn = document.getElementById('btnMusicToggle');
+            musicBtn.classList.toggle('off', !music.enabled);
+            musicBtn.setAttribute('aria-label', mLabel);
+            musicBtn.setAttribute('aria-pressed', String(music.enabled));
             document.getElementById('btnPauseMusic').textContent = mLabel;
         }
 
@@ -4198,6 +4392,14 @@
             sound.playSelect();
             buildSpecialsScreen();
             showOverlay('screenSpecials');
+        });
+        document.getElementById('btnHowTo').addEventListener('click', () => {
+            sound.playSelect();
+            showOverlay('screenHowTo');
+        });
+        document.getElementById('btnHowToBack').addEventListener('click', () => {
+            sound.playSelect();
+            showOverlay('screenStart');
         });
         document.getElementById('btnSpecialsBack').addEventListener('click', () => {
             sound.playSelect();
