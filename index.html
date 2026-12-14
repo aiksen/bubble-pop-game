@@ -712,9 +712,34 @@
                 min-width: 95px;
             }
         }
+        /* Pantalla "BLANKA STUDIOS" al abrir la app de iPhone (no aparece en la web) */
+        .studio-splash {
+            position: fixed; inset: 0; z-index: 9999;
+            display: none; align-items: center; justify-content: center;
+            background: #000; color: #fff;
+            font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+            font-size: 34px; font-weight: 700;
+            transition: opacity 0.5s ease;
+        }
+        .studio-splash.show { display: flex; }
+        .studio-splash.fade { opacity: 0; pointer-events: none; }
     </style>
 </head>
 <body>
+    <!-- Solo en la app de iPhone: "BLANKA STUDIOS" unos 3 segundos y luego el juego -->
+    <div class="studio-splash" id="studioSplash">BLANKA STUDIOS</div>
+    <script>
+        (function () {
+            const isApp = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
+            if (!isApp) return;
+            const splash = document.getElementById('studioSplash');
+            splash.classList.add('show');
+            setTimeout(() => {
+                splash.classList.add('fade');
+                setTimeout(() => splash.remove(), 600);
+            }, 3000);
+        })();
+    </script>
 
     <!-- Efecto visual de alerta cuando la pantalla se llena -->
     <div class="danger-vignette" id="dangerVignette"></div>
