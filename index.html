@@ -4032,7 +4032,6 @@
             document.getElementById('newRecordBanner').style.display = isNewRecord ? 'block' : 'none';
             document.getElementById('gameOverPlayer').textContent = playerName ? `👤 ${playerName}` : '';
 
-            snapshotGameForStory();
             document.getElementById('shareStatus').textContent = '';
             showOverlay('screenGameOver');
             submitScore();
@@ -4479,26 +4478,40 @@
             window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
         });
         /* --- Historia de Instagram ---
-           Se arma una imagen vertical (1080x1920) con el puntaje, una foto de la
-           partida y el link del juego. En el celular se abre el menú de compartir
+           Se arma una imagen vertical (1080x1920) con el puntaje, burbujas del juego
+           y el link del juego. En el celular se abre el menú de compartir
            (ahí aparece Instagram → Historia); si no se puede, se descarga la imagen.
            Instagram no deja poner links desde afuera, así que el link se copia
            para pegarlo con el sticker de enlace. */
-        let storySnapshot = null;
-        function snapshotGameForStory() {
+        // Burbujas fijas y ordenadas para la imagen (x, y en 0..1 del marco, radio en px)
+        const STORY_BUBBLES = [
+            [0.20, 0.15, 95], [0.55, 0.12, 70], [0.84, 0.20, 100],
+            [0.42, 0.38, 112], [0.75, 0.45, 85], [0.14, 0.50, 80],
+            [0.50, 0.62, 105], [0.86, 0.72, 90], [0.22, 0.80, 110],
+            [0.58, 0.88, 75], [0.86, 0.91, 55]
+        ];
+
+        // Dibuja burbujas con el mismo dibujo del juego dentro del marco
+        function drawStoryBubbles(c, fx, fy, fw, fh) {
+            const mainCtx = ctx;
+            const savedSel = selectedBubble, savedMis = mismatchPair;
+            selectedBubble = null;
+            mismatchPair = null;
             try {
-                const snap = document.createElement('canvas');
-                snap.width = canvas.width;
-                snap.height = canvas.height;
-                const sc = snap.getContext('2d');
-                const g = sc.createRadialGradient(snap.width / 2, snap.height * 0.25, 0, snap.width / 2, snap.height * 0.25, Math.max(snap.width, snap.height) * 0.75);
-                g.addColorStop(0, '#1e2d66');
-                g.addColorStop(1, '#0b1026');
-                sc.fillStyle = g;
-                sc.fillRect(0, 0, snap.width, snap.height);
-                sc.drawImage(canvas, 0, 0);
-                storySnapshot = snap;
-            } catch (e) { storySnapshot = null; }
+                ctx = c;
+                STORY_BUBBLES.forEach(([x, y, r], i) => {
+                    drawBubble({
+                        id: -100 - i,
+                        x: fx + x * fw, y: fy + y * fh, radius: r, scale: 1,
+                        color: BUBBLE_COLORS[i % BUBBLE_COLORS.length],
+                        wobblePhase: i * 1.3
+                    });
+                });
+            } finally {
+                ctx = mainCtx;
+                selectedBubble = savedSel;
+                mismatchPair = savedMis;
+            }
         }
 
         function roundRectPath(c, x, y, w, h, r) {
@@ -4590,19 +4603,12 @@
             c.save();
             roundRectPath(c, fx, fy, fw, fh, 48);
             c.clip();
-            if (storySnapshot && storySnapshot.width > 0) {
-                const sw = storySnapshot.width, sh = storySnapshot.height;
-                const scale = Math.max(fw / sw, fh / sh);
-                const dw = sw * scale, dh = sh * scale;
-                c.drawImage(storySnapshot, fx + (fw - dw) / 2, fy + (fh - dh) / 2, dw, dh);
-            } else {
-                colors.forEach((col, i) => {
-                    c.fillStyle = col;
-                    c.beginPath();
-                    c.arc(fx + 140 + (i % 3) * 300, fy + 250 + Math.floor(i / 3) * 320, 110, 0, Math.PI * 2);
-                    c.fill();
-                });
-            }
+            const frameBg = c.createLinearGradient(0, fy, 0, fy + fh);
+            frameBg.addColorStop(0, '#24357a');
+            frameBg.addColorStop(1, '#121a42');
+            c.fillStyle = frameBg;
+            c.fillRect(fx, fy, fw, fh);
+            drawStoryBubbles(c, fx, fy, fw, fh);
             c.restore();
             roundRectPath(c, fx, fy, fw, fh, 48);
             c.lineWidth = 8;
