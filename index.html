@@ -405,6 +405,25 @@
             transform: translateY(2px);
         }
 
+        /* WhatsApp e historia de Instagram, uno al lado del otro */
+        .share-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+        .share-row .btn-share {
+            flex: 1;
+            margin-bottom: 0;
+            font-size: 15px;
+            padding: 12px 8px;
+        }
+        .btn-share.btn-story {
+            background: linear-gradient(45deg, #f9ce34 0%, #ee2a7b 50%, #6228d7 100%);
+            box-shadow: 0 6px 18px rgba(238, 42, 123, 0.35), inset 0 2px 0 rgba(255, 255, 255, 0.3);
+        }
+        .share-status { font-size: 13px; font-weight: 600; color: #ffd166; min-height: 0; margin: 0 0 6px; }
+        .share-status:empty { display: none; }
+
         /* Cuadrícula de Estadísticas en Game Over */
         .stats-grid {
             display: grid;
@@ -1078,7 +1097,11 @@
 
             <div class="save-status" id="saveStatus"></div>
             <button class="btn-primary" id="btnPlayAgain" data-i18n="playAgain">↻ Jugar de Nuevo</button>
-            <button class="btn-share" id="btnShare" data-i18n="share">📲 Compartir por WhatsApp</button>
+            <div class="share-row">
+                <button class="btn-share" id="btnShare" data-i18n="share">📲 WhatsApp</button>
+                <button class="btn-share btn-story" id="btnShareStory" data-i18n="shareStory">📸 Historia IG</button>
+            </div>
+            <p class="share-status" id="shareStatus"></p>
             <button class="btn-secondary" id="btnGameOverMenu" data-i18n="mainMenu">⌂ Menú Principal</button>
         </div>
     </section>
@@ -1163,7 +1186,15 @@
                 statPoppedLevel: 'Burbujas / Nivel',
                 levelShort: 'Nv.',
                 playAgain: '↻ Jugar de Nuevo',
-                share: '📲 Compartir por WhatsApp',
+                share: '📲 WhatsApp',
+                shareStory: '📸 Historia IG',
+                storyHeadline: '¡Mira mi puntaje en Bubble Pop!',
+                storyPoints: 'puntos',
+                storyTimed: '⏱️ Modo contrarreloj',
+                storyPlay: '¿Me superas? Juega aquí 👇',
+                storyMaking: 'Preparando tu historia…',
+                storySaved: 'Imagen guardada 📸 Súbela a tu historia de Instagram. El link ya está copiado: pégalo con el sticker de enlace.',
+                storyShared: '¡Listo! El link está copiado: pégalo con el sticker de enlace 🔗',
                 shareText: '¡Mira mi puntaje en Bubble Pop! 🫧 Hice {score} puntos. ¿Me superas?',
                 shareTextTimed: '¡Mira mi puntaje en Bubble Pop! ⏱️🫧 Hice {score} puntos en el modo contrarreloj. ¿Me superas?',
                 tutorialPrompt: 'Presiona dos burbujas seguidas del mismo color',
@@ -1267,7 +1298,15 @@
                 statPoppedLevel: 'Bubbles / Level',
                 levelShort: 'Lv.',
                 playAgain: '↻ Play Again',
-                share: '📲 Share on WhatsApp',
+                share: '📲 WhatsApp',
+                shareStory: '📸 IG Story',
+                storyHeadline: 'Check out my score in Bubble Pop!',
+                storyPoints: 'points',
+                storyTimed: '⏱️ Time attack mode',
+                storyPlay: 'Can you beat me? Play here 👇',
+                storyMaking: 'Getting your story ready…',
+                storySaved: 'Image saved 📸 Post it to your Instagram story. The link is copied: paste it with the link sticker.',
+                storyShared: 'Done! The link is copied: paste it with the link sticker 🔗',
                 shareText: 'Check out my score in Bubble Pop! 🫧 I got {score} points. Can you beat me?',
                 shareTextTimed: 'Check out my score in Bubble Pop! ⏱️🫧 I got {score} points in time attack mode. Can you beat me?',
                 tutorialPrompt: 'Tap two bubbles of the same color in a row',
@@ -3993,6 +4032,8 @@
             document.getElementById('newRecordBanner').style.display = isNewRecord ? 'block' : 'none';
             document.getElementById('gameOverPlayer').textContent = playerName ? `👤 ${playerName}` : '';
 
+            snapshotGameForStory();
+            document.getElementById('shareStatus').textContent = '';
             showOverlay('screenGameOver');
             submitScore();
         }
@@ -4437,6 +4478,185 @@
             const text = t(key, { score: formatNumber(score) }) + '\n' + GAME_URL;
             window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
         });
+        /* --- Historia de Instagram ---
+           Se arma una imagen vertical (1080x1920) con el puntaje, una foto de la
+           partida y el link del juego. En el celular se abre el menú de compartir
+           (ahí aparece Instagram → Historia); si no se puede, se descarga la imagen.
+           Instagram no deja poner links desde afuera, así que el link se copia
+           para pegarlo con el sticker de enlace. */
+        let storySnapshot = null;
+        function snapshotGameForStory() {
+            try {
+                const snap = document.createElement('canvas');
+                snap.width = canvas.width;
+                snap.height = canvas.height;
+                const sc = snap.getContext('2d');
+                const g = sc.createRadialGradient(snap.width / 2, snap.height * 0.25, 0, snap.width / 2, snap.height * 0.25, Math.max(snap.width, snap.height) * 0.75);
+                g.addColorStop(0, '#1e2d66');
+                g.addColorStop(1, '#0b1026');
+                sc.fillStyle = g;
+                sc.fillRect(0, 0, snap.width, snap.height);
+                sc.drawImage(canvas, 0, 0);
+                storySnapshot = snap;
+            } catch (e) { storySnapshot = null; }
+        }
+
+        function roundRectPath(c, x, y, w, h, r) {
+            c.beginPath();
+            c.moveTo(x + r, y);
+            c.arcTo(x + w, y, x + w, y + h, r);
+            c.arcTo(x + w, y + h, x, y + h, r);
+            c.arcTo(x, y + h, x, y, r);
+            c.arcTo(x, y, x + w, y, r);
+            c.closePath();
+        }
+
+        function fitText(c, text, maxW, size, weight) {
+            let s = size;
+            do {
+                c.font = `${weight} ${s}px Fredoka, Nunito, sans-serif`;
+                if (c.measureText(text).width <= maxW) break;
+                s -= 4;
+            } while (s > 20);
+            return s;
+        }
+
+        function buildStoryImage() {
+            const W = 1080, H = 1920;
+            const cv = document.createElement('canvas');
+            cv.width = W;
+            cv.height = H;
+            const c = cv.getContext('2d');
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+
+            // Fondo del juego
+            const bg = c.createRadialGradient(W / 2, H * 0.25, 0, W / 2, H * 0.25, H * 0.85);
+            bg.addColorStop(0, '#1e2d66');
+            bg.addColorStop(1, '#0b1026');
+            c.fillStyle = bg;
+            c.fillRect(0, 0, W, H);
+
+            const colors = ['#ff4d8d', '#ff7b00', '#ffd166', '#06d6a0', '#3a86ff', '#9b5de5'];
+            // Burbujas de adorno en el fondo
+            const deco = [[90, 150, 60], [1010, 640, 70], [140, 1700, 70], [960, 1780, 55], [60, 900, 40], [1030, 1050, 45]];
+            deco.forEach(([x, y, r], i) => {
+                c.globalAlpha = 0.25;
+                c.fillStyle = colors[i % colors.length];
+                c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+            });
+            c.globalAlpha = 1;
+
+            // Logo con los colores de las burbujas
+            const logoGrad = c.createLinearGradient(240, 0, 840, 0);
+            colors.forEach((col, i) => logoGrad.addColorStop(i / (colors.length - 1), col));
+            c.font = '700 120px Fredoka, Nunito, sans-serif';
+            c.fillStyle = 'rgba(12, 16, 40, 0.85)';
+            c.fillText('Bubble Pop!', W / 2, 172);
+            c.fillStyle = logoGrad;
+            c.fillText('Bubble Pop!', W / 2, 160);
+
+            // Titular
+            c.fillStyle = '#ffffff';
+            fitText(c, t('storyHeadline'), W - 120, 64, 700);
+            c.fillText(t('storyHeadline'), W / 2, 290);
+
+            // Puntaje grande
+            const scoreText = formatNumber(score);
+            c.fillStyle = '#ffd166';
+            c.shadowColor = 'rgba(255, 209, 102, 0.55)';
+            c.shadowBlur = 40;
+            fitText(c, scoreText, W - 160, 220, 700);
+            c.fillText(scoreText, W / 2, 450);
+            c.shadowBlur = 0;
+            c.fillStyle = '#c9d4ff';
+            c.font = '600 52px Fredoka, Nunito, sans-serif';
+            c.fillText(t('storyPoints'), W / 2, 585);
+            if (gameMode === 'timeattack') {
+                c.font = '600 40px Fredoka, Nunito, sans-serif';
+                c.fillStyle = '#93a3d1';
+                c.fillText(t('storyTimed'), W / 2, 645);
+            }
+
+            // Foto de la partida, en un marco redondeado
+            const fx = 110, fy = 700, fw = W - 220, fh = 820;
+            c.save();
+            c.shadowColor = 'rgba(0, 0, 0, 0.5)';
+            c.shadowBlur = 40;
+            roundRectPath(c, fx, fy, fw, fh, 48);
+            c.fillStyle = '#0b1026';
+            c.fill();
+            c.restore();
+            c.save();
+            roundRectPath(c, fx, fy, fw, fh, 48);
+            c.clip();
+            if (storySnapshot && storySnapshot.width > 0) {
+                const sw = storySnapshot.width, sh = storySnapshot.height;
+                const scale = Math.max(fw / sw, fh / sh);
+                const dw = sw * scale, dh = sh * scale;
+                c.drawImage(storySnapshot, fx + (fw - dw) / 2, fy + (fh - dh) / 2, dw, dh);
+            } else {
+                colors.forEach((col, i) => {
+                    c.fillStyle = col;
+                    c.beginPath();
+                    c.arc(fx + 140 + (i % 3) * 300, fy + 250 + Math.floor(i / 3) * 320, 110, 0, Math.PI * 2);
+                    c.fill();
+                });
+            }
+            c.restore();
+            roundRectPath(c, fx, fy, fw, fh, 48);
+            c.lineWidth = 8;
+            c.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+            c.stroke();
+
+            // Invitación y link
+            c.fillStyle = '#ffffff';
+            fitText(c, t('storyPlay'), W - 120, 54, 700);
+            c.fillText(t('storyPlay'), W / 2, 1610);
+            const link = GAME_URL.replace(/^https?:\/\//, '').replace(/\/$/, '');
+            const linkSize = fitText(c, link, W - 260, 46, 700);
+            const lw = c.measureText(link).width + 100;
+            roundRectPath(c, (W - lw) / 2, 1680, lw, linkSize + 54, (linkSize + 54) / 2);
+            c.fillStyle = '#ffffff';
+            c.fill();
+            c.fillStyle = '#6228d7';
+            c.fillText(link, W / 2, 1680 + (linkSize + 54) / 2 + 2);
+
+            return cv;
+        }
+
+        document.getElementById('btnShareStory').addEventListener('click', async () => {
+            const statusEl = document.getElementById('shareStatus');
+            statusEl.textContent = t('storyMaking');
+            // Se copia el link ahora, mientras dura el toque del usuario
+            try { if (navigator.clipboard) navigator.clipboard.writeText(GAME_URL).catch(() => {}); } catch (e) { /* sin portapapeles */ }
+            try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) { /* sigue igual */ }
+            const cv = buildStoryImage();
+            const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
+            if (!blob) { statusEl.textContent = ''; return; }
+            const file = new File([blob], 'bubble-pop-puntaje.png', { type: 'image/png' });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                try {
+                    // Solo la imagen: si va con texto, Instagram a veces no aparece en la lista
+                    await navigator.share({ files: [file] });
+                    statusEl.textContent = t('storyShared');
+                    return;
+                } catch (e) {
+                    if (e && e.name === 'AbortError') { statusEl.textContent = ''; return; }
+                }
+            }
+            // Sin menú de compartir: se descarga la imagen
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'bubble-pop-puntaje.png';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 4000);
+            statusEl.textContent = t('storySaved');
+        });
+
         document.getElementById('btnGameOverMenu').addEventListener('click', () => {
             gameState = 'START';
             bubbles = [];
