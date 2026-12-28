@@ -48,36 +48,43 @@ function limpiarNombre_(valor) {
    símbolos en vez de letras (p3n3, @), letras repetidas (peeene), espacios
    o puntos intercalados (p.e.n.e) y letras que suenan igual (k/c, v/b, z/s, w/hu). */
 const BadNames = (() => {
-    // Se bloquean aunque estén dentro de otra palabra ("elpene", "pico123")
+    // Se bloquean aunque estén pegadas a otras letras de la misma palabra ("elpene", "pichula123")
     const INSIDE = [
         // Español (con chilenismos)
-        'pene', 'vagina', 'pichula', 'pico', 'tula', 'cojon', 'clitoris', 'semen', 'teton', 'tetona', 'tetas',
-        'poronga', 'verga', 'polla', 'pija', 'chocho', 'conchetu', 'conchesu', 'conchadesu', 'conchatu',
-        'chucha', 'chuchetu', 'ctumare', 'tumadre', 'tumare', 'putamadre', 'puta', 'puto', 'prostitut',
-        'perra', 'zorra', 'maraco', 'maricon', 'marica', 'culiao', 'culiado', 'culiar', 'culear', 'qliao',
-        'culo', 'ojete', 'mierda', 'cagon', 'cagar', 'cagada', 'follar', 'joder', 'jodete', 'carajo', 'cabron',
-        'pendejo', 'pendeja', 'malparid', 'gonorrea', 'mamon', 'mamahuevo', 'mamaguevo', 'chupalo', 'chupala',
+        'pene', 'vagina', 'pichula', 'cojon', 'clitoris', 'teton', 'tetona', 'tetas',
+        'poronga', 'chocho', 'conchetu', 'conchesu', 'conchadesu', 'conchatu',
+        'chucha', 'chuchetu', 'ctumare', 'tumadre', 'tumare', 'putamadre', 'puta', 'prostitut',
+        'maricon', 'culiao', 'culiado', 'culiar', 'culear', 'qliao',
+        'culo', 'ojete', 'mierda', 'cagar', 'cagada', 'follar', 'jodete', 'cabron',
+        'pendejo', 'pendeja', 'malparid', 'gonorrea', 'mamahuevo', 'mamaguevo', 'chupalo', 'chupala',
         'chupame', 'pajero', 'pajera', 'sacowea', 'weon', 'aweonao', 'ahueonao', 'huevon', 'guevon', 'hueon',
-        'gueon', 'webon', 'imbecil', 'idiota', 'estupid', 'tarado', 'tarada', 'retrasad', 'subnormal', 'mongol',
-        'baboso', 'babosa', 'tonto', 'tonta', 'nazi', 'hitler', 'violador', 'porno', 'sexo', 'sexy', 'sexual',
-        'orgasm', 'masturb',
+        'gueon', 'webon', 'imbecil', 'idiota', 'estupid', 'retrasad', 'subnormal',
+        'hitler', 'violador', 'porno', 'orgasm', 'masturb',
         // Inglés
-        'fuck', 'fuk', 'shit', 'bitch', 'cunt', 'pussy', 'penis', 'asshole', 'bastard', 'nigga', 'nigger',
-        'faggot', 'retard', 'whore', 'slut', 'dildo', 'boobs', 'cocksuck', 'motherf', 'wanker', 'kkk'
+        'fuck', 'bitch', 'pussy', 'asshole', 'nigga', 'nigger',
+        'faggot', 'whore', 'dildo', 'boobs', 'cocksuck', 'motherf', 'wanker'
     ];
-    // Solo se bloquean como palabra suelta o como nombre completo
+    // Se bloquean solo como palabra completa (también en plural): dentro de otra
+    // palabra aparecen en nombres reales (Caputo, Vergara, Zorrilla, Ignazio, Semenov)
     const WHOLE = [
-        'wn', 'wea', 'ctm', 'csm', 'hdp', 'ql', 'qlo', 'poto', 'raja', 'paja', 'cola', 'pito', 'orto', 'maraca',
-        'concha', 'teta', 'ano', 'caca', 'coño', 'bobo', 'boba', 'mrd', 'ptm', 'dick', 'cock', 'cum', 'fag',
-        'rape', 'ass', 'tit', 'tits', 'sex', 'wtf', 'stfu', 'gtfo', 'fu'
+        'puto', 'putito', 'putita', 'polla', 'verga', 'pija', 'perra', 'zorra', 'marica', 'maraco', 'maraca', 'mamon', 'cagon',
+        'joder', 'carajo', 'semen', 'sexo', 'sexy', 'sexual', 'mongol', 'mongolico', 'tarado', 'tarada', 'tula',
+        'baboso', 'babosa', 'tonto', 'tonta', 'nazi', 'neonazi', 'bobo', 'boba',
+        'wn', 'wea', 'ctm', 'csm', 'hdp', 'ql', 'qlo', 'poto', 'paja', 'orto', 'teta', 'ano', 'caca', 'mrd', 'ptm',
+        'fuking', 'coño', 'shit', 'bullshit', 'cunt', 'penis', 'bastard', 'retard', 'retarded', 'slut', 'kkk',
+        'cum', 'fag', 'rape', 'rapist', 'ass', 'tit', 'sex', 'wtf', 'stfu', 'gtfo'
     ];
-    // Palabras normales que contienen alguna de las de arriba (no se bloquean)
+    // También son nombres o apellidos (Marco Pico, Ana Concha, Dick Turner): se bloquean
+    // solo si no hay un nombre al lado ("pico", "el pico", "chupa el pico")
+    const ALONE = ['pico', 'concha', 'raja', 'cola', 'pito', 'dick', 'cock', 'fuk'];
+    const FILLER = ['el', 'la', 'los', 'las', 'un', 'una', 'mi', 'tu', 'su', 'de', 'come', 'chupa', 'big', 'my', 'the', 'suck'];
+    // Palabras y nombres normales que contienen alguna de INSIDE (no se bloquean)
     const ALLOWED = [
-        'penelop', 'epico', 'tipico', 'tropico', 'topico', 'picolo', 'picor', 'pijama', 'computa', 'computo',
-        'diputa', 'diputo', 'imputa', 'reputa', 'disputa', 'disputo', 'tulio', 'tulip', 'espatula', 'capitula',
-        'escula', 'masculo', 'calculo', 'vergara', 'bergamo', 'berganza', 'maricarmen', 'maricruz', 'maricel',
-        'mongolia', 'nigeria'
+        'penelop', 'penezic', 'openheimer', 'oppenheimer', 'computa', 'diputa', 'imputa', 'reputa', 'disputa',
+        'masculo', 'calculo', 'mccullo', 'mcculo', 'mculo', 'mikulov', 'kuleskov'
     ];
+    // Nombres reales que suenan como una grosería: se aceptan escritos exactamente así
+    const REAL_NAMES = new Set(['marika', 'hanno', 'anno', 'gun', 'kloss', 'cloos', 'phuc', 'tuula', 'tulla', 'fucci', 'dildora', 'jankovitch', 'pennestri']);
 
     function base(raw, digitsAsLetters) {
         let s = String(raw || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -112,6 +119,11 @@ const BadNames = (() => {
     const inside = [...new Set(INSIDE.map(prep))];
     const whole = new Set(WHOLE.map(prep));
     const allowed = [...new Set(ALLOWED.map(prep))].sort((a, b) => b.length - a.length);
+    const insideSet = new Set(inside);
+    const alone = new Set(ALONE.map(prep));
+    const filler = new Set(FILLER.map(prep));
+    // Insultos de varias palabras: se buscan también con el nombre todo junto
+    const phrases = ['conchetu', 'conchatu', 'conchesu', 'conchadesu', 'conchadetu', 'chuchetu', 'tumadre', 'putamadre', 'mamahuevo', 'motherf', 'cocksuck'].map(prep);
 
     function hasBadPart(text) {
         let rest = text;
@@ -119,17 +131,27 @@ const BadNames = (() => {
         return inside.some(w => rest.includes(w));
     }
 
-    // true si el nombre tiene una grosería o insulto
+    const singular = w => w.replace(/s$/, '');
+    const isWhole = w => whole.has(w) || whole.has(singular(w));
+    const isBadWord = w => shorten(w).some(v => isWhole(v) || hasBadPart(v));
+
+    // true si el nombre tiene una grosería o insulto.
+    // Cada palabra se revisa por separado, para no juntar por accidente el final
+    // de un nombre con el comienzo del apellido ("Ana Silva", "Mari Cabrera").
     function check(raw) {
         for (const digitsAsLetters of [true, false]) {
-            const text = base(raw, digitsAsLetters);
-            const compact = sound(text.replace(/[^a-z]/g, ''));
-            const words = text.split(/[^a-z]+/).filter(Boolean).map(sound);
-            for (const w of [compact, ...words]) {
-                for (const v of shorten(w)) {
-                    if (whole.has(v) || hasBadPart(v)) return true;
-                }
-            }
+            const words = base(raw, digitsAsLetters).split(/[^a-z]+/).filter(w => w && !REAL_NAMES.has(w));
+            const sounds = words.map(sound);
+            if (sounds.some(isBadWord)) return true;
+
+            // Palabra escrita con separaciones: "p.e.n.e", "p u t a", "pu-ta"
+            const pieces = words.map(w => w.length <= 2 ? w : '|').join('').split('|').filter(Boolean);
+            if (pieces.some(p => isBadWord(sound(p)))) return true;
+            const joined = sound(words.join(''));
+            if (shorten(joined).some(v => isWhole(v) || insideSet.has(v) || phrases.some(p => v.includes(p)))) return true;
+
+            const rest = sounds.filter(w => !filler.has(w));
+            if (rest.length && rest.every(w => shorten(w).some(v => alone.has(v) || alone.has(singular(v))))) return true;
         }
         return false;
     }
