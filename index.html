@@ -730,6 +730,15 @@
             box-shadow: 0 0 34px rgba(58, 134, 255, 0.7), inset 0 -6px 18px rgba(0, 0, 0, 0.25);
             animation: bubbleBob 2.6s ease-in-out -1.1s infinite;
         }
+        .daily-bubble {
+            width: var(--time-size);
+            height: var(--time-size);
+            left: calc(50% - var(--play-size) * 0.18 - var(--time-size));
+            top: calc(50% + var(--play-size) * 0.5 - var(--time-size) * 0.62);
+            background: radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.95) 0 5%, #a8ffea 13%, #06b88a 48%, #036b50 100%);
+            box-shadow: 0 0 34px rgba(6, 214, 160, 0.6), inset 0 -6px 18px rgba(0, 0, 0, 0.25);
+            animation: bubbleBob 2.8s ease-in-out -0.4s infinite;
+        }
         .mode-bubble-icon { font-size: calc(var(--time-size) * 0.22); line-height: 1.1; }
         .mode-bubble-label { font-size: clamp(11px, calc(var(--time-size) * 0.105), 14px); font-weight: 700; line-height: 1.1; text-shadow: 0 2px 0 rgba(10, 30, 90, 0.5); }
         @keyframes bubbleBob {
@@ -737,7 +746,7 @@
             50% { transform: translateY(-8px) scale(1.02); }
         }
         @media (prefers-reduced-motion: reduce) {
-            .play-bubble, .time-bubble { animation: none; }
+            .play-bubble, .time-bubble, .daily-bubble { animation: none; }
         }
         .home-records {
             display: flex;
@@ -798,6 +807,41 @@
             .home-records { margin-bottom: 10px; }
         }
 
+        .home-records .achievements-badge {
+            background: rgba(6, 214, 160, 0.12);
+            border-color: rgba(6, 214, 160, 0.5);
+            color: #7df0cf;
+            font-family: 'Fredoka', sans-serif;
+            cursor: pointer;
+        }
+
+        /* Desafío diario y logros */
+        .daily-rule {
+            background: rgba(6, 214, 160, 0.12);
+            border: 1.5px solid rgba(6, 214, 160, 0.45);
+            border-radius: 18px;
+            padding: 14px 16px;
+        }
+        .daily-rule h3 { font-size: 21px; margin-bottom: 4px; }
+        .daily-rule p { font-size: 14px; line-height: 1.4; color: #c9d3f2; }
+        .achievement {
+            display: grid;
+            grid-template-columns: 38px 1fr auto;
+            align-items: center;
+            gap: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 14px;
+            padding: 9px 12px;
+        }
+        .achievement.done { background: rgba(255, 209, 102, 0.12); border-color: rgba(255, 209, 102, 0.5); }
+        .achievement-icon { font-size: 24px; text-align: center; }
+        .achievement h3 { font-size: 15px; }
+        .achievement p { font-size: 12.5px; line-height: 1.3; color: #b8c4e6; }
+        .achievement-state { font-size: 13px; font-weight: 700; color: var(--gold); }
+        .won-achievements { font-size: 14px; font-weight: 700; line-height: 1.5; color: var(--gold); white-space: pre-line; margin: 0 0 12px; }
+        .won-achievements:empty { display: none; }
+
         /* Nombre del jugador y ranking */
         .player-chip {
             display: inline-flex;
@@ -838,15 +882,15 @@
         .save-status.fail { color: #ff8fa3; }
         .game-over-player { font-size: 15px; font-weight: 700; color: #fff; margin-bottom: 8px; }
         .rank-card { max-width: 460px; max-height: calc(100vh - 40px); overflow-y: auto; }
-        .rank-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+        .rank-tabs { display: grid; grid-template-columns: auto auto auto; gap: 6px; margin: 12px 0; }
         .rank-tab {
-            padding: 10px 8px;
+            padding: 10px 4px;
             border-radius: 14px;
             border: 1.5px solid rgba(255, 255, 255, 0.22);
             background: rgba(255, 255, 255, 0.06);
             color: #fff;
             font-family: 'Fredoka', sans-serif;
-            font-size: 15px;
+            font-size: 14px;
             font-weight: 700;
             cursor: pointer;
         }
@@ -991,6 +1035,10 @@
                     <span class="mode-bubble-icon">⏱️</span>
                     <span class="mode-bubble-label" data-i18n-html="menuTimeAttack">CONTRA-<br>RRELOJ</span>
                 </button>
+                <button class="mode-bubble daily-bubble" id="btnDaily">
+                    <span class="mode-bubble-icon">📅</span>
+                    <span class="mode-bubble-label" data-i18n-html="menuDaily">DESAFÍO<br>DIARIO</span>
+                </button>
             </div>
 
             <div class="home-records">
@@ -1002,6 +1050,10 @@
                     <span data-i18n="timeRecord">⏱️ Contrarreloj:</span>
                     <span id="startTimeHighScore">0</span>
                 </div>
+                <button class="record-badge achievements-badge" id="btnAchievements">
+                    <span data-i18n="achievementsBadge">🏅 Logros:</span>
+                    <span id="achievementsCount">0</span>
+                </button>
             </div>
 
             <nav class="home-bar">
@@ -1013,6 +1065,40 @@
             </nav>
 
             <p class="studio-credit">BLANKA STUDIOS</p>
+        </div>
+    </section>
+
+    <!-- PANTALLA DEL DESAFÍO DIARIO -->
+    <section class="overlay menu-bg hidden" id="screenDaily">
+        <div class="card" style="max-width: 380px;">
+            <h2 style="font-size: 26px; margin-bottom: 6px;" data-i18n="dailyTitle">📅 Desafío diario</h2>
+            <p class="subtitle" data-i18n="dailySubtitle">Una regla distinta cada día, igual para todos. Tienes 60 segundos.</p>
+            <div class="daily-rule">
+                <h3 id="dailyRuleName"></h3>
+                <p id="dailyRuleDesc"></p>
+            </div>
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-label" data-i18n="statBestToday">Mejor de hoy</div>
+                    <div class="stat-val highlight" id="dailyBest">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label" data-i18n="dailyStreakLabel">Días seguidos</div>
+                    <div class="stat-val" id="dailyStreak">0</div>
+                </div>
+            </div>
+            <button class="btn-primary" id="btnDailyPlay" data-i18n="menuPlay">¡JUGAR!</button>
+            <button class="btn-secondary" id="btnDailyRanking" data-i18n="dailyRanking">🏆 Ranking de hoy</button>
+            <button class="btn-secondary" id="btnDailyBack" data-i18n="back">← Volver</button>
+        </div>
+    </section>
+
+    <!-- PANTALLA DE LOGROS -->
+    <section class="overlay menu-bg hidden" id="screenAchievements">
+        <div class="card rank-card">
+            <h2 style="font-size: 28px; margin-bottom: 12px;" data-i18n="achievementsTitle">🏅 Logros</h2>
+            <div class="rank-list" id="achievementsList"></div>
+            <button class="btn-primary" id="btnAchievementsBack" data-i18n="back">← Volver</button>
         </div>
     </section>
 
@@ -1048,6 +1134,7 @@
             <div class="rank-tabs">
                 <button class="rank-tab active" data-mode="normal" data-i18n="rankNormal">Normal</button>
                 <button class="rank-tab" data-mode="timeattack" data-i18n="rankTime">⏱️ Contrarreloj</button>
+                <button class="rank-tab" data-mode="daily" data-i18n="rankDaily">📅 Hoy</button>
             </div>
             <div class="rank-list" id="rankList"></div>
             <button class="btn-primary" id="btnRankingsBack" data-i18n="back">← Volver</button>
@@ -1095,7 +1182,7 @@
                     <div class="stat-val highlight" id="statFinalScore">0</div>
                 </div>
                 <div class="stat-box">
-                    <div class="stat-label" data-i18n="statBest">Mejor Récord</div>
+                    <div class="stat-label" id="statBestLabel" data-i18n="statBest">Mejor Récord</div>
                     <div class="stat-val" id="statBestScore">0</div>
                 </div>
                 <div class="stat-box">
@@ -1109,6 +1196,7 @@
             </div>
 
             <div class="save-status" id="saveStatus"></div>
+            <div class="won-achievements" id="gameOverAchievements"></div>
             <button class="btn-primary" id="btnPlayAgain" data-i18n="playAgain">↻ Jugar de Nuevo</button>
             <div class="share-row">
                 <button class="btn-share" id="btnShare" data-i18n="share">📲 WhatsApp</button>
@@ -1180,6 +1268,47 @@
                 menuPlay: '¡JUGAR!',
                 menuPlayHint: 'toca la burbuja',
                 menuTimeAttack: 'CONTRA-<br>RRELOJ',
+                menuDaily: 'DESAFÍO<br>DIARIO',
+                dailyTitle: '📅 Desafío diario',
+                dailySubtitle: 'Una regla distinta cada día, igual para todos. Tienes 60 segundos.',
+                dailyStreakLabel: 'Días seguidos',
+                dailyRanking: '🏆 Ranking de hoy',
+                rankDaily: '📅 Hoy',
+                saveDailyOff: 'El ranking diario todavía no está activado',
+                statBestToday: 'Mejor de hoy',
+                newRecordToday: '★ ¡TU MEJOR PUNTAJE DE HOY! ★',
+                storyDaily: '📅 Desafío diario',
+                shareTextDaily: '¡Mira mi puntaje en el desafío diario de Bubble Pop! 📅🫧 Hice {score} puntos en "{rule}". ¿Me superas hoy?',
+                dailyRules: {
+                    threeColors: ['Solo 3 colores', 'Hay menos colores, así que encontrar parejas es más fácil. ¡Ve por el combo!'],
+                    golden: ['Lluvia dorada', 'Las Golden Bubbles salen a cada rato y dan 500 puntos extra.'],
+                    small: ['Burbujas pequeñas', 'Todas son chiquitas y rápidas. Apunta bien.'],
+                    bombs: ['Día de bombas', 'Las bombas salen a cada rato y limpian la pantalla.'],
+                    fast: ['A toda velocidad', 'Las burbujas se mueven mucho más rápido.'],
+                    rainbow: ['Día arcoíris', 'La Rainbow Bubble sale a cada rato: durante 3 segundos vale todo.'],
+                    big: ['Burbujas gigantes', 'Todas son enormes y la pantalla se llena rápido.']
+                },
+                achievementsBadge: '🏅 Logros:',
+                achievementsTitle: '🏅 Logros',
+                achievementWon: 'Nuevo logro',
+                achievements: {
+                    pops100: ['Primeras burbujas', 'Revienta 100 burbujas en total.'],
+                    pops1000: ['Mar de burbujas', 'Revienta 1.000 burbujas en total.'],
+                    streak10: ['Buena puntería', 'Revienta 10 parejas sin fallar en una partida.'],
+                    streak20: ['Ojo de águila', 'Revienta 20 parejas sin fallar en una partida.'],
+                    combo5: ['En llamas', 'Llega al combo x5.'],
+                    combo10: ['Imparable', 'Llega al combo x10.'],
+                    level10: ['Despegue', 'Llega al nivel 10 en el modo normal.'],
+                    score10k: ['Bronce', 'Haz 10.000 puntos en el modo normal.'],
+                    score50k: ['Plata', 'Haz 50.000 puntos en el modo normal.'],
+                    score150k: ['Oro', 'Haz 150.000 puntos en el modo normal.'],
+                    time15k: ['Contra el tiempo', 'Haz 15.000 puntos en contrarreloj.'],
+                    bombs2: ['Doble BOOM', 'Explota 2 parejas de bombas en una partida.'],
+                    specials5: ['Coleccionista', 'Usa los 5 tipos de burbujas especiales.'],
+                    daily1: ['Reto aceptado', 'Juega tu primer desafío diario.'],
+                    daily3: ['Tres al hilo', 'Juega el desafío diario 3 días seguidos.'],
+                    daily7: ['Semana perfecta', 'Juega el desafío diario 7 días seguidos.']
+                },
                 langShort: '🌐 ES',
                 barRanking: 'Ranking',
                 barSpecials: 'Especiales',
@@ -1293,6 +1422,47 @@
                 menuPlay: 'PLAY!',
                 menuPlayHint: 'tap the bubble',
                 menuTimeAttack: 'TIME<br>ATTACK',
+                menuDaily: 'DAILY<br>CHALLENGE',
+                dailyTitle: '📅 Daily challenge',
+                dailySubtitle: 'A different rule every day, the same for everyone. You have 60 seconds.',
+                dailyStreakLabel: 'Days in a row',
+                dailyRanking: '🏆 Today\'s ranking',
+                rankDaily: '📅 Today',
+                saveDailyOff: 'The daily ranking is not turned on yet',
+                statBestToday: 'Best today',
+                newRecordToday: '★ YOUR BEST SCORE TODAY! ★',
+                storyDaily: '📅 Daily challenge',
+                shareTextDaily: 'Check out my score in the Bubble Pop! daily challenge 📅🫧 I got {score} points in "{rule}". Can you beat me today?',
+                dailyRules: {
+                    threeColors: ['Only 3 colors', 'Fewer colors make pairs easier to find. Go for the combo!'],
+                    golden: ['Golden rain', 'Golden Bubbles show up all the time and give 500 extra points.'],
+                    small: ['Tiny bubbles', 'They are all small and quick. Aim well.'],
+                    bombs: ['Bomb day', 'Bombs show up all the time and clear the screen.'],
+                    fast: ['Full speed', 'Bubbles move much faster.'],
+                    rainbow: ['Rainbow day', 'The Rainbow Bubble shows up all the time: anything goes for 3 seconds.'],
+                    big: ['Giant bubbles', 'They are all huge and the screen fills up fast.']
+                },
+                achievementsBadge: '🏅 Achievements:',
+                achievementsTitle: '🏅 Achievements',
+                achievementWon: 'New achievement',
+                achievements: {
+                    pops100: ['First bubbles', 'Pop 100 bubbles in total.'],
+                    pops1000: ['Sea of bubbles', 'Pop 1,000 bubbles in total.'],
+                    streak10: ['Good aim', 'Pop 10 pairs without a miss in one game.'],
+                    streak20: ['Eagle eye', 'Pop 20 pairs without a miss in one game.'],
+                    combo5: ['On fire', 'Reach combo x5.'],
+                    combo10: ['Unstoppable', 'Reach combo x10.'],
+                    level10: ['Liftoff', 'Reach level 10 in normal mode.'],
+                    score10k: ['Bronze', 'Score 10,000 points in normal mode.'],
+                    score50k: ['Silver', 'Score 50,000 points in normal mode.'],
+                    score150k: ['Gold', 'Score 150,000 points in normal mode.'],
+                    time15k: ['Against the clock', 'Score 15,000 points in time attack.'],
+                    bombs2: ['Double BOOM', 'Blow up 2 pairs of bombs in one game.'],
+                    specials5: ['Collector', 'Use all 5 kinds of special bubbles.'],
+                    daily1: ['Challenge accepted', 'Play your first daily challenge.'],
+                    daily3: ['Three in a row', 'Play the daily challenge 3 days in a row.'],
+                    daily7: ['Perfect week', 'Play the daily challenge 7 days in a row.']
+                },
                 langShort: '🌐 EN',
                 barRanking: 'Ranking',
                 barSpecials: 'Specials',
@@ -1351,6 +1521,38 @@
                 colors: { rosa: 'Pink', turquesa: 'Turquoise', dorado: 'Gold', celeste: 'Blue', violeta: 'Purple', naranja: 'Orange', hielo: 'Ice', bomba: 'Bomb', reloj: 'Clock', oro: 'Golden Bubble', arcoiris: 'Rainbow Bubble' }
             }
         };
+
+        /* ==========================================================================
+           DESAFÍO DIARIO: la regla y el azar del día son iguales para todos
+           ========================================================================== */
+        function dayKey(offset = 0) {
+            const d = new Date();
+            d.setDate(d.getDate() + offset);
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        // Generador de números al azar con semilla (mulberry32): misma semilla, misma secuencia
+        function seededRandom(text) {
+            let h = 2166136261;
+            for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+            return () => {
+                h = (h + 0x6D2B79F5) | 0;
+                let x = Math.imul(h ^ (h >>> 15), 1 | h);
+                x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+                return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        // Una secuencia por tema, para que el ritmo, los colores y los tamaños
+        // no se desordenen según cómo juegue cada persona
+        let dailyRandom = null;
+        function startDailyRandom(day) {
+            dailyRandom = {};
+            ['time', 'color', 'size', 'place', 'special'].forEach(k => { dailyRandom[k] = seededRandom(day + k); });
+        }
+        function rnd(stream) {
+            return dailyRandom ? dailyRandom[stream]() : Math.random();
+        }
 
         const LOCALES = { es: 'es-ES', en: 'en-US' };
 
@@ -1952,6 +2154,12 @@
             baseSpeed: 0.80,       // velocidad inicial (tranquila)
             speedPerLevel: 0.09,   // aumento de velocidad por nivel
             maxSpeed: 1.45,        // tope de velocidad
+            // Modo normal: cada nivel dura al menos estos segundos, aunque se revienten
+            // las 10 burbujas antes. Así jugar rápido no acelera el juego en contra.
+            minLevelSeconds: 12,
+            normalMinInterval: 0.15, // en el modo normal el ritmo sigue subiendo más allá de minInterval
+            refillMaxFill: 0.35,   // con la pantalla más llena que esto, reventar no trae burbujas nuevas
+            maxCombo: 20,          // tope del multiplicador
             maxBubbles: 90,        // tope técnico de burbujas a la vez
             // "Pantalla llena": se pierde cuando las burbujas ocupan esta parte
             // del área de juego (0.5 = la mitad, que ya se ve repleta)
@@ -1997,8 +2205,35 @@
             // y se añade un color nuevo cada 2 parejas reventadas (hasta 6).
             startColors: 2,
             poppedPerNewColor: 4,
-            introPopped: 10        // hasta aquí las burbujas salen casi siempre en parejas
+            introPopped: 10,       // hasta aquí las burbujas salen casi siempre en parejas
+            // Los usan las reglas del desafío diario
+            maxColors: 6,
+            bubbleSize: '',        // '' = variado, 'small' = todas pequeñas, 'big' = todas grandes
+            speedBoost: 1
         };
+        const GAME_BASE = { ...GAME };
+
+        // Regla del desafío de cada día: van rotando, una por día
+        const ONLY = key => {
+            const off = { icePoppedToStart: 9999, bombPoppedToStart: 9999, clockPoppedToStart: 9999, goldenPoppedToStart: 9999, rainbowPoppedToStart: 9999 };
+            off[key + 'PoppedToStart'] = 0;
+            off[key + 'MinWait'] = 4;
+            off[key + 'MaxWait'] = 8;
+            return off;
+        };
+        const DAILY_RULES = [
+            { key: 'threeColors', icon: '🎨', set: { maxColors: 3 } },
+            { key: 'golden', icon: '⭐', set: ONLY('golden') },
+            { key: 'small', icon: '🔎', set: { bubbleSize: 'small' } },
+            { key: 'bombs', icon: '💣', set: ONLY('bomb') },
+            { key: 'fast', icon: '⚡', set: { speedBoost: 1.7 } },
+            { key: 'rainbow', icon: '🌈', set: ONLY('rainbow') },
+            { key: 'big', icon: '🎈', set: { bubbleSize: 'big' } }
+        ];
+        function dailyRule(day = dayKey()) {
+            const [y, m, d] = day.split('-').map(Number);
+            return DAILY_RULES[Math.round(Date.UTC(y, m - 1, d) / 86400000) % DAILY_RULES.length];
+        }
 
         /* ==========================================================================
            3. ESTADO DEL JUEGO Y VARIABLES GLOBALES
@@ -2012,9 +2247,11 @@
 
         let gameState = 'START'; // START, PLAYING, PAUSED, GAMEOVER
         let highScore = parseInt(localStorage.getItem('bubblePopHighScore') || '0', 10);
-        // Modo de juego: 'normal' o 'timeattack' (contrarreloj de 60 segundos)
+        // Modo de juego: 'normal', 'timeattack' (contrarreloj de 60 segundos)
+        // o 'daily' (desafío diario: 60 segundos con la regla del día)
         const TIME_ATTACK_SECONDS = 60;
         let gameMode = 'normal';
+        const isTimed = () => gameMode !== 'normal';
         let timeLeft = 0;
         let timeTickShown = -1;   // último segundo en que sonó el aviso de los segundos finales
         let timeHighScore = 0;
@@ -2026,6 +2263,7 @@
         let combo = 1;
         let maxCombo = 1;
         let poppedCount = 0;
+        let levelTime = 0;        // segundos que lleva el nivel actual
         let comboTimer = 0;
         let streak = 0;           // parejas seguidas sin dejar pasar el tiempo del combo
         let slowTimer = 0;        // > 0 mientras dura la cámara lenta del reloj
@@ -2086,7 +2324,7 @@
         }
 
         function randomIceWait() {
-            return GAME.iceMinWait + Math.random() * (GAME.iceMaxWait - GAME.iceMinWait);
+            return GAME.iceMinWait + rnd('special') * (GAME.iceMaxWait - GAME.iceMinWait);
         }
 
         function hideIceMessage() {
@@ -2106,7 +2344,7 @@
         }
 
         function randomBombWait() {
-            return GAME.bombMinWait + Math.random() * (GAME.bombMaxWait - GAME.bombMinWait);
+            return GAME.bombMinWait + rnd('special') * (GAME.bombMaxWait - GAME.bombMinWait);
         }
 
         function spawnBombPair() {
@@ -2120,7 +2358,7 @@
         }
 
         function randomClockWait() {
-            return GAME.clockMinWait + Math.random() * (GAME.clockMaxWait - GAME.clockMinWait);
+            return GAME.clockMinWait + rnd('special') * (GAME.clockMaxWait - GAME.clockMinWait);
         }
 
         function spawnClockPair() {
@@ -2135,7 +2373,7 @@
         }
 
         function randomGoldenWait() {
-            return GAME.goldenMinWait + Math.random() * (GAME.goldenMaxWait - GAME.goldenMinWait);
+            return GAME.goldenMinWait + rnd('special') * (GAME.goldenMaxWait - GAME.goldenMinWait);
         }
 
         function spawnGoldenPair() {
@@ -2153,7 +2391,7 @@
         }
 
         function randomRainbowWait() {
-            return GAME.rainbowMinWait + Math.random() * (GAME.rainbowMaxWait - GAME.rainbowMinWait);
+            return GAME.rainbowMinWait + rnd('special') * (GAME.rainbowMaxWait - GAME.rainbowMinWait);
         }
 
         function spawnRainbowBubble() {
@@ -2174,6 +2412,8 @@
             bubbles = bubbles.filter(b => b.id !== rb.id);
             selectedBubble = null;
             rainbowActive = GAME.rainbowDuration;
+            noteSpecial(rb.color.name);
+            checkAchievements();
             hideIceMessage();
             sound.playGolden();
             createPopEffects(rb.x, rb.y, BUBBLE_COLORS[Math.floor(Math.random() * BUBBLE_COLORS.length)], rb.radius, '🌈', true);
@@ -2202,6 +2442,7 @@
 
         // Efecto al reventar una pareja especial (también desde el modo arcoíris)
         function applySpecialPairEffect(first, second) {
+            if (PAIR_SPECIALS.includes(first.color.name)) noteSpecial(first.color.name);
             // Pareja reloj reventada a tiempo: puntos extra
             if (first.color.name === CLOCK_COLOR.name) {
                 clockTimeLeft = 0;
@@ -2280,6 +2521,7 @@
                 if (partner !== b) createPopEffects(partner.x, partner.y, partner.color, partner.radius, `+${GAME.rainbowPointsEach}`, true);
                 applySpecialPairEffect(b, partner);
                 sound.playPop(Math.min(10, Math.floor(poppedCount / 2)));
+                checkAchievements();
                 updateHUD();
                 return;
             }
@@ -2288,6 +2530,7 @@
             poppedCount += 1;
             sound.playPop(Math.min(10, Math.floor(poppedCount / 2)));
             createPopEffects(b.x, b.y, b.color, b.radius, `+${GAME.rainbowPointsEach}`, false);
+            checkAchievements();
             updateHUD();
         }
 
@@ -2419,7 +2662,7 @@
         }
 
         function randomSpawnFactor() {
-            return 1 + (Math.random() * 2 - 1) * GAME.intervalJitter;
+            return 1 + (rnd('time') * 2 - 1) * GAME.intervalJitter;
         }
         let nextBubbleId = 1;
 
@@ -2458,17 +2701,23 @@
         const TIME_ATTACK_START_LEVEL = 3;
         const TIME_ATTACK_LEVEL_EVERY = 15;
         function progressPopped() {
-            if (gameMode !== 'timeattack') return poppedCount;
+            if (!isTimed()) return Math.min(poppedCount, level * 10 - 1); // no se adelanta al nivel actual
             const elapsed = TIME_ATTACK_SECONDS - timeLeft;
             const timeLevels = (TIME_ATTACK_START_LEVEL - 1) + Math.floor(elapsed / TIME_ATTACK_LEVEL_EVERY);
             return poppedCount + timeLevels * 10;
         }
 
-        // Sube de nivel cada 10 burbujas de avance
+        // Sube de nivel cada 10 burbujas de avance (en el modo normal, además,
+        // tiene que haber pasado el tiempo mínimo del nivel)
         function checkLevelUp() {
-            const newLevel = Math.floor(progressPopped() / 10) + 1;
+            let newLevel = Math.floor(progressPopped() / 10) + 1;
+            if (gameMode === 'normal') {
+                const ready = poppedCount >= level * 10 && levelTime >= GAME.minLevelSeconds;
+                newLevel = ready ? level + 1 : level;
+            }
             if (newLevel > level) {
                 level = newLevel;
+                levelTime = 0;
                 sound.playLevelUp();
                 floatingTexts.push({
                     x: width / 2,
@@ -2488,7 +2737,7 @@
         function getActiveColorPool() {
             const modeCfg = GAME;
             // Se empieza con pocos colores y se van añadiendo al reventar parejas
-            const count = Math.min(BUBBLE_COLORS.length, modeCfg.startColors + Math.floor(progressPopped() / modeCfg.poppedPerNewColor));
+            const count = Math.min(modeCfg.maxColors, modeCfg.startColors + Math.floor(progressPopped() / modeCfg.poppedPerNewColor));
             return colorOrder.slice(0, count);
         }
 
@@ -2510,31 +2759,34 @@
             // A veces se completa un par existente para que siempre haya parejas posibles,
             // pero con menos frecuencia para que no salgan seguidas del mismo color
             const pairChance = progressPopped() < GAME.introPopped ? 1 : 0.55;
-            if (oddColors.length > 0 && Math.random() < pairChance) {
-                return oddColors[Math.floor(Math.random() * oddColors.length)];
+            if (oddColors.length > 0 && rnd('color') < pairChance) {
+                return oddColors[Math.floor(rnd('color') * oddColors.length)];
             }
 
             // Si no, se elige un color distinto al de la última burbuja que salió
             const lastColor = bubbles.length ? bubbles[bubbles.length - 1].color.name : null;
             const options = pool.length > 1 ? pool.filter(c => c.name !== lastColor) : pool;
-            return options[Math.floor(Math.random() * options.length)];
+            return options[Math.floor(rnd('color') * options.length)];
         }
 
         function chooseProgressiveRadius() {
             // Tamaños variados: pequeñas rápidas (22px) hasta grandes (53px)
             const baseScale = Math.min(width, height) < 520 ? 0.85 : 1.0;
 
+            if (GAME.bubbleSize === 'small') return (22 + rnd('size') * 6) * baseScale;
+            if (GAME.bubbleSize === 'big') return (41 + rnd('size') * 7) * baseScale;
+
             // Al empezar, tamaño mediano y cómodo para aprender
             if (progressPopped() < 6) {
-                return (34 + Math.random() * 6) * baseScale;
+                return (34 + rnd('size') * 6) * baseScale;
             }
 
             // Después, variedad de tamaños: pequeñas, medianas y grandes
-            const roll = Math.random();
+            const roll = rnd('size');
             let r;
-            if (roll < 0.35) r = 22 + Math.random() * 6;       // Pequeña (más puntos y ágil)
-            else if (roll < 0.75) r = 33 + Math.random() * 8;  // Mediana
-            else r = 45 + Math.random() * 8;                   // Grande
+            if (roll < 0.35) r = 22 + rnd('size') * 6;       // Pequeña (más puntos y ágil)
+            else if (roll < 0.75) r = 33 + rnd('size') * 8;  // Mediana
+            else r = 45 + rnd('size') * 8;                   // Grande
             return r * baseScale;
         }
 
@@ -2548,12 +2800,12 @@
             const bottomMargin = 24;
 
             // Intentar encontrar una posición que no se solape demasiado con otras burbujas
-            let x = radius + 20 + Math.random() * (width - (radius + 20) * 2);
-            let y = topMargin + radius + Math.random() * (height - topMargin - bottomMargin - radius * 2);
+            let x = radius + 20 + rnd('place') * (width - (radius + 20) * 2);
+            let y = topMargin + radius + rnd('place') * (height - topMargin - bottomMargin - radius * 2);
 
             for (let attempt = 0; attempt < 15; attempt++) {
-                const candX = radius + 20 + Math.random() * Math.max(40, width - (radius + 20) * 2);
-                const candY = topMargin + radius + Math.random() * Math.max(40, height - topMargin - bottomMargin - radius * 2);
+                const candX = radius + 20 + rnd('place') * Math.max(40, width - (radius + 20) * 2);
+                const candY = topMargin + radius + rnd('place') * Math.max(40, height - topMargin - bottomMargin - radius * 2);
                 const overlaps = bubbles.some(b => Math.hypot(b.x - candX, b.y - candY) < b.radius + radius + 8);
                 if (!overlaps) {
                     x = candX;
@@ -2565,8 +2817,8 @@
             // Velocidad progresiva según nivel y tamaño (las pequeñas se mueven algo más rápido)
             const levelSpeed = Math.min(modeCfg.maxSpeed, modeCfg.baseSpeed + (level - 1) * modeCfg.speedPerLevel);
             const sizeSpeedFactor = 36 / radius;
-            const baseSpeed = (38 + Math.random() * 26) * levelSpeed * Math.min(sizeSpeedFactor, 1.35);
-            const angle = Math.random() * Math.PI * 2;
+            const baseSpeed = (38 + rnd('place') * 26) * levelSpeed * modeCfg.speedBoost * Math.min(sizeSpeedFactor, 1.35);
+            const angle = rnd('place') * Math.PI * 2;
 
             bubbles.push({
                 id: nextBubbleId++,
@@ -2577,8 +2829,8 @@
                 radius,
                 scale: 0.1, // Animación suave de aparición
                 color,
-                wobblePhase: Math.random() * Math.PI * 2,
-                wobbleSpeed: 2.5 + Math.random() * 2
+                wobblePhase: rnd('place') * Math.PI * 2,
+                wobbleSpeed: 2.5 + rnd('place') * 2
             });
         }
 
@@ -2703,7 +2955,7 @@
                     streak = 1;
                 }
                 comboTimer = COMBO_WINDOW;
-                const newCombo = 1 + Math.floor(streak / GAME.pairsPerMultiplier);
+                const newCombo = Math.min(GAME.maxCombo, 1 + Math.floor(streak / GAME.pairsPerMultiplier));
                 if (newCombo > combo) {
                     sound.playLevelUp();
                     floatingTexts.push({
@@ -2729,10 +2981,12 @@
                 poppedCount += 2;
 
                 // Al reventar una pareja sale una burbuja nueva tras una espera aleatoria
-                // (desde el nivel 3, a veces dos)
-                const refills = (level >= 3 && Math.random() < 0.3) ? 2 : 1;
+                // (desde el nivel 3, a veces dos). Salvo en contrarreloj, con la pantalla cargada
+                // no sale ninguna: reventar rápido sí despeja y alarga la partida.
+                const crowded = gameMode !== 'timeattack' && screenFillRatio() > GAME.refillMaxFill;
+                const refills = crowded ? 0 : (level >= 3 && rnd('time') < 0.3) ? 2 : 1;
                 for (let k = 0; k < refills; k++) {
-                    popRefills.push(0.25 + Math.random() * 1.1);
+                    popRefills.push(0.25 + rnd('time') * 1.1);
                 }
 
                 // Subir de nivel cada 10 burbujas explotadas
@@ -2748,6 +3002,7 @@
                 createPopEffects(first.x, first.y, first.color, first.radius, labelFirst, false);
                 createPopEffects(second.x, second.y, second.color, second.radius, labelSecond, true);
 
+                checkAchievements();
                 updateHUD();
             } else {
                 // Caso D: Color distinto -> ¡DERROTA INMEDIATA!
@@ -2924,7 +3179,7 @@
             const modeCfg = GAME;
 
             // Contrarreloj: el tiempo corre siempre (también con hielo o cámara lenta)
-            if (gameMode === 'timeattack' && !tutorialActive) {
+            if (isTimed() && !tutorialActive) {
                 timeLeft = Math.max(0, timeLeft - dt);
                 const secs = Math.ceil(timeLeft);
                 if (secs <= 5 && secs > 0 && secs !== timeTickShown) {
@@ -2936,6 +3191,9 @@
                     return;
                 }
                 checkLevelUp(); // cada 15 segundos sube el ritmo
+            } else if (!tutorialActive) {
+                levelTime += dt;
+                checkLevelUp();
             }
 
             // Modo arcoíris ("todo vale") en marcha
@@ -3013,13 +3271,13 @@
                 ];
                 const due = queue.filter(q => q.ready && q.tick());
                 if (due.length) {
-                    due[Math.floor(Math.random() * due.length)].spawn();
+                    due[Math.floor(rnd('special') * due.length)].spawn();
                 }
             }
 
             // Generación progresiva de nuevas burbujas
             const currentInterval = Math.max(
-                modeCfg.minInterval,
+                gameMode === 'normal' ? modeCfg.normalMinInterval : modeCfg.minInterval,
                 modeCfg.initialInterval * Math.pow(modeCfg.intervalDecay, level - 1)
             );
 
@@ -3031,7 +3289,7 @@
 
                 // Desde el nivel 4 a veces aparecen 2 burbujas juntas, cada vez más a menudo
                 const doubleChance = level >= 4 ? Math.min(0.5, 0.15 + (level - 4) * 0.05) : 0;
-                if (Math.random() < doubleChance && bubbles.length < modeCfg.maxBubbles - 1) {
+                if (rnd('time') < doubleChance && bubbles.length < modeCfg.maxBubbles - 1) {
                     spawnBubble();
                 }
             }
@@ -3708,7 +3966,7 @@
 
         // Muestra el reloj (contrarreloj) o el nivel (modo normal) en el HUD
         function applyModeHUD() {
-            const timed = gameMode === 'timeattack';
+            const timed = isTimed();
             hudTimePillEl.classList.toggle('hidden-mode', !timed);
             hudLevelPillEl.classList.toggle('hidden-mode', timed);
             hudTimePillEl.classList.remove('time-low');
@@ -3719,7 +3977,7 @@
             hudScoreEl.textContent = formatNumber(score);
             hudLevelEl.textContent = level;
             hudComboEl.textContent = `x${combo}`;
-            if (gameMode === 'timeattack') {
+            if (isTimed()) {
                 const secs = Math.ceil(timeLeft);
                 hudTimeEl.textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
                 hudTimePillEl.classList.toggle('time-low', secs <= 10);
@@ -3745,11 +4003,11 @@
         function specialsInfo() {
             const lvl = popped => Math.floor(popped / 10) + 1;
             return [
-                { key: 'oro', color: GOLDEN_COLOR, level: lvl(GAME.goldenPoppedToStart) },
-                { key: 'hielo', color: ICE_COLOR, level: lvl(GAME.icePoppedToStart) },
-                { key: 'reloj', color: CLOCK_COLOR, level: lvl(GAME.clockPoppedToStart) },
-                { key: 'arcoiris', color: RAINBOW_COLOR, level: lvl(GAME.rainbowPoppedToStart) },
-                { key: 'bomba', color: BOMB_COLOR, level: lvl(GAME.bombPoppedToStart) }
+                { key: 'oro', color: GOLDEN_COLOR, level: lvl(GAME_BASE.goldenPoppedToStart) },
+                { key: 'hielo', color: ICE_COLOR, level: lvl(GAME_BASE.icePoppedToStart) },
+                { key: 'reloj', color: CLOCK_COLOR, level: lvl(GAME_BASE.clockPoppedToStart) },
+                { key: 'arcoiris', color: RAINBOW_COLOR, level: lvl(GAME_BASE.rainbowPoppedToStart) },
+                { key: 'bomba', color: BOMB_COLOR, level: lvl(GAME_BASE.bombPoppedToStart) }
             ].sort((a, b) => a.level - b.level);
         }
 
@@ -3820,7 +4078,7 @@
         }
 
         function showOverlay(id) {
-            ['screenLanguage', 'screenStart', 'screenHowTo', 'screenName', 'screenRankings', 'screenSpecials', 'screenPause', 'screenGameOver'].forEach(screenId => {
+            ['screenLanguage', 'screenStart', 'screenDaily', 'screenAchievements', 'screenHowTo', 'screenName', 'screenRankings', 'screenSpecials', 'screenPause', 'screenGameOver'].forEach(screenId => {
                 document.getElementById(screenId).classList.add('hidden');
             });
             if (id) {
@@ -3899,6 +4157,19 @@
             sound.init();
             sound.playSelect();
             hideTutorialMessage();
+            commitPops();
+            committedPops = 0;
+            bombsThisGame = 0;
+            newAchievements = [];
+
+            // Ajustes de la partida: los de siempre o los de la regla del día
+            Object.assign(GAME, GAME_BASE);
+            dailyRandom = null;
+            if (gameMode === 'daily') {
+                currentDay = dayKey();
+                Object.assign(GAME, dailyRule(currentDay).set);
+                startDailyRandom(currentDay);
+            }
 
             if (gameOverTimeout) {
                 clearTimeout(gameOverTimeout);
@@ -3910,6 +4181,7 @@
             combo = 1;
             maxCombo = 1;
             poppedCount = 0;
+            levelTime = 0;
             comboTimer = 0;
             streak = 0;
             slowTimer = 0;
@@ -3920,23 +4192,23 @@
             dangerLevel = 0;
             tickTimer = 0;
             freezeTimer = 0;
-            iceTimer = 6 + Math.random() * 6; // la primera pareja llega poco después de alcanzar el nivel 3
+            iceTimer = 6 + rnd('special') * 6; // la primera pareja llega poco después de alcanzar el nivel 3
             iceHintShown = false;
-            bombTimer = 8 + Math.random() * 8; // la primera bomba llega poco después del nivel 5
+            bombTimer = 8 + rnd('special') * 8; // la primera bomba llega poco después del nivel 5
             bombHintShown = false;
-            clockTimer = 6 + Math.random() * 6; // la primera pareja reloj llega poco después del nivel 4
+            clockTimer = 6 + rnd('special') * 6; // la primera pareja reloj llega poco después del nivel 4
             clockTimeLeft = 0;
             clockHintShown = false;
-            goldenTimer = 5 + Math.random() * 8; // la primera llega poco después del nivel 3
+            goldenTimer = 5 + rnd('special') * 8; // la primera llega poco después del nivel 3
             goldenHintShown = false;
-            rainbowTimer = 6 + Math.random() * 8; // la primera llega poco después del nivel 4
+            rainbowTimer = 6 + rnd('special') * 8; // la primera llega poco después del nivel 4
             rainbowActive = 0;
             specialGap = 0;
             rainbowHintShown = false;
             precisionStreak = 0;
             timeLeft = TIME_ATTACK_SECONDS;
             timeTickShown = -1;
-            level = gameMode === 'timeattack' ? TIME_ATTACK_START_LEVEL : 1;
+            level = isTimed() ? TIME_ATTACK_START_LEVEL : 1;
             applyModeHUD();
             hideIceMessage();
 
@@ -3950,7 +4222,11 @@
             document.getElementById('errorFlash').classList.remove('active');
 
             // Orden de colores al azar en cada partida
-            colorOrder = BUBBLE_COLORS.slice().sort(() => Math.random() - 0.5);
+            colorOrder = BUBBLE_COLORS.slice();
+            for (let i = colorOrder.length - 1; i > 0; i--) {
+                const j = Math.floor(rnd('color') * (i + 1));
+                [colorOrder[i], colorOrder[j]] = [colorOrder[j], colorOrder[i]];
+            }
 
             // Se empieza con una sola pareja del mismo color para que se entienda el objetivo
             spawnBubble(colorOrder[0]);
@@ -3961,6 +4237,7 @@
             hudEl.classList.remove('hidden');
             updateHUD();
             if (gameMode === 'timeattack') showSpecialHint(t('timeAttackStart'));
+            if (gameMode === 'daily') showSpecialHint(dailyRuleText().join(': '));
         }
 
         // Contrarreloj: se acaba el tiempo
@@ -3977,6 +4254,150 @@
         function startTimeAttack() {
             gameMode = 'timeattack';
             startNewGame();
+        }
+
+        function startDaily() {
+            gameMode = 'daily';
+            startNewGame();
+        }
+
+        // [nombre, explicación] de la regla del día, con su ícono
+        function dailyRuleText(day = dayKey()) {
+            const rule = dailyRule(day);
+            const [name, desc] = t('dailyRules')[rule.key];
+            return [`${rule.icon} ${name}`, desc];
+        }
+
+        /* ---- Progreso del desafío diario: mejor puntaje de hoy y días seguidos ---- */
+        let currentDay = dayKey();
+        let daily = { day: '', best: 0, streak: 0 };
+        try { daily = { ...daily, ...JSON.parse(localStorage.getItem('bubblePopDaily') || '{}') }; } catch (e) { /* sin localStorage */ }
+        const dailyBest = (day = dayKey()) => daily.day === day ? daily.best : 0;
+        const dailyStreak = () => (daily.day === dayKey() || daily.day === dayKey(-1)) ? daily.streak : 0;
+
+        function recordDaily() {
+            if (score <= 0) return;
+            if (daily.day !== currentDay) {
+                daily = { day: currentDay, best: 0, streak: dailyStreak() + 1 };
+            }
+            daily.best = Math.max(daily.best, score);
+            try { localStorage.setItem('bubblePopDaily', JSON.stringify(daily)); } catch (e) { /* sin localStorage */ }
+        }
+
+        function openDaily() {
+            sound.playSelect();
+            const [name, desc] = dailyRuleText();
+            document.getElementById('dailyRuleName').textContent = name;
+            document.getElementById('dailyRuleDesc').textContent = desc;
+            document.getElementById('dailyBest').textContent = formatNumber(dailyBest());
+            document.getElementById('dailyStreak').textContent = `🔥 ${dailyStreak()}`;
+            showOverlay('screenDaily');
+        }
+
+        /* ==========================================================================
+           LOGROS (se guardan en el teléfono)
+           ========================================================================== */
+        let stats = { pops: 0, specials: [] };
+        let achieved = [];
+        try {
+            stats = { ...stats, ...JSON.parse(localStorage.getItem('bubblePopStats') || '{}') };
+            achieved = JSON.parse(localStorage.getItem('bubblePopAchievements') || '[]');
+        } catch (e) { /* sin localStorage */ }
+        let committedPops = 0;     // burbujas de esta partida que ya se sumaron al total
+        let bombsThisGame = 0;
+        let newAchievements = [];  // logros conseguidos en esta partida
+
+        const normalScore = () => Math.max(highScore, gameMode === 'normal' ? score : 0);
+        const totalPops = () => stats.pops + poppedCount - committedPops;
+        // now: valor actual; goal: meta; show: muestra el avance (solo en los que se acumulan)
+        const ACHIEVEMENTS = [
+            { key: 'pops100', icon: '🫧', goal: 100, now: totalPops, show: true },
+            { key: 'pops1000', icon: '🌊', goal: 1000, now: totalPops, show: true },
+            { key: 'streak10', icon: '🎯', goal: 10, now: () => precisionStreak },
+            { key: 'streak20', icon: '🏹', goal: 20, now: () => precisionStreak },
+            { key: 'combo5', icon: '🔥', goal: 5, now: () => maxCombo },
+            { key: 'combo10', icon: '☄️', goal: 10, now: () => maxCombo },
+            { key: 'level10', icon: '🚀', goal: 10, now: () => gameMode === 'normal' ? level : 0 },
+            { key: 'score10k', icon: '🥉', goal: 10000, now: normalScore },
+            { key: 'score50k', icon: '🥈', goal: 50000, now: normalScore },
+            { key: 'score150k', icon: '🥇', goal: 150000, now: normalScore },
+            { key: 'time15k', icon: '⏱️', goal: 15000, now: () => Math.max(timeHighScore, gameMode === 'timeattack' ? score : 0) },
+            { key: 'bombs2', icon: '💣', goal: 2, now: () => bombsThisGame },
+            { key: 'specials5', icon: '✨', goal: 5, now: () => stats.specials.length, show: true },
+            { key: 'daily1', icon: '📅', goal: 1, now: dailyStreak },
+            { key: 'daily3', icon: '🗓️', goal: 3, now: dailyStreak, show: true },
+            { key: 'daily7', icon: '👑', goal: 7, now: dailyStreak, show: true }
+        ];
+
+        function saveStats() {
+            try { localStorage.setItem('bubblePopStats', JSON.stringify(stats)); } catch (e) { /* sin localStorage */ }
+        }
+
+        // Suma al total las burbujas de la partida (al terminar, reiniciar o salir)
+        function commitPops() {
+            if (poppedCount === committedPops) return;
+            stats.pops += poppedCount - committedPops;
+            committedPops = poppedCount;
+            saveStats();
+        }
+
+        function noteSpecial(name) {
+            if (name === BOMB_COLOR.name) bombsThisGame++;
+            if (stats.specials.includes(name)) return;
+            stats.specials.push(name);
+            saveStats();
+        }
+
+        function checkAchievements(silent = false) {
+            const fresh = ACHIEVEMENTS.filter(a => !achieved.includes(a.key) && a.now() >= a.goal);
+            if (!fresh.length) return;
+            fresh.forEach(a => {
+                achieved.push(a.key);
+                if (silent) return;
+                newAchievements.push(a);
+                floatingTexts.push({
+                    x: width / 2, y: height * 0.3, vy: -20,
+                    banner: true, // aviso discreto arriba, no tapa burbujas
+                    text: `🏅 ${t('achievements')[a.key][0]}`,
+                    color: '#ffd166', stroke: '#1b263b',
+                    alpha: 1, scale: 1.4, life: 1.8
+                });
+            });
+            if (!silent) sound.playGolden();
+            try { localStorage.setItem('bubblePopAchievements', JSON.stringify(achieved)); } catch (e) { /* sin localStorage */ }
+            updateAchievementsBadge();
+        }
+
+        function updateAchievementsBadge() {
+            document.getElementById('achievementsCount').textContent =
+                `${ACHIEVEMENTS.filter(a => achieved.includes(a.key)).length}/${ACHIEVEMENTS.length}`;
+        }
+
+        function openAchievements() {
+            sound.playSelect();
+            const list = document.getElementById('achievementsList');
+            list.innerHTML = '';
+            ACHIEVEMENTS.forEach(a => {
+                const done = achieved.includes(a.key);
+                const [name, desc] = t('achievements')[a.key];
+                const row = document.createElement('div');
+                row.className = 'achievement' + (done ? ' done' : '');
+                const icon = document.createElement('div');
+                icon.className = 'achievement-icon';
+                icon.textContent = done ? a.icon : '🔒';
+                const body = document.createElement('div');
+                const h = document.createElement('h3');
+                h.textContent = name;
+                const d = document.createElement('p');
+                d.textContent = desc;
+                body.append(h, d);
+                const state = document.createElement('div');
+                state.className = 'achievement-state';
+                state.textContent = done ? '✓' : (a.show ? `${formatNumber(Math.min(a.now(), a.goal))}/${formatNumber(a.goal)}` : '');
+                row.append(icon, body, state);
+                list.appendChild(row);
+            });
+            showOverlay('screenAchievements');
         }
 
         function colorLabel(name) {
@@ -4029,7 +4450,7 @@
             if (reason === 'timeup') {
                 emojiEl.textContent = '⏱️🫧';
                 titleEl.textContent = t('timeUpTitle');
-                reasonEl.textContent = t('timeUpReason');
+                reasonEl.textContent = gameMode === 'daily' ? dailyRuleText(currentDay)[0] : t('timeUpReason');
                 reasonEl.style.display = 'block';
             } else if (reason === 'wrong_color') {
                 emojiEl.textContent = '❌🫧';
@@ -4045,9 +4466,12 @@
 
             // Cada modo guarda su propio récord
             const timed = gameMode === 'timeattack';
-            const best = timed ? timeHighScore : highScore;
+            const isDaily = gameMode === 'daily';
+            const best = isDaily ? dailyBest(currentDay) : (timed ? timeHighScore : highScore);
             const isNewRecord = score > best;
-            if (isNewRecord) {
+            if (isDaily) recordDaily();
+            commitPops();
+            if (isNewRecord && !isDaily) {
                 try {
                     if (timed) {
                         timeHighScore = score;
@@ -4062,13 +4486,18 @@
             document.getElementById('startHighScore').textContent = formatNumber(highScore);
             document.getElementById('startTimeHighScore').textContent = formatNumber(timeHighScore);
             document.getElementById('statFinalScore').textContent = formatNumber(score);
-            document.getElementById('statBestScore').textContent = formatNumber(timed ? timeHighScore : highScore);
+            document.getElementById('statBestScore').textContent = formatNumber(Math.max(best, score));
+            document.getElementById('statBestLabel').textContent = t(isDaily ? 'statBestToday' : 'statBest');
+            document.getElementById('newRecordBanner').textContent = t(isDaily ? 'newRecordToday' : 'newRecord');
             document.getElementById('statMaxCombo').textContent = `x${maxCombo}`;
             document.getElementById('statPoppedLevel').textContent = `${poppedCount} / ${t('levelShort')}${level}`;
             document.getElementById('newRecordBanner').style.display = isNewRecord ? 'block' : 'none';
             document.getElementById('gameOverPlayer').textContent = playerName ? `👤 ${playerName}` : '';
 
             document.getElementById('shareStatus').textContent = '';
+            checkAchievements();
+            const wonEl = document.getElementById('gameOverAchievements');
+            wonEl.textContent = newAchievements.map(a => `🏅 ${t('achievementWon')}: ${t('achievements')[a.key][0]}`).join('\n');
             showOverlay('screenGameOver');
             submitScore();
         }
@@ -4346,7 +4775,8 @@
             const payload = {
                 name: playerName,
                 score: score,
-                mode: gameMode === 'timeattack' ? 'timeattack' : 'normal',
+                mode: gameMode,
+                day: gameMode === 'daily' ? currentDay : undefined,
                 level: level,
                 combo: maxCombo,
                 popped: poppedCount,
@@ -4366,7 +4796,7 @@
                 })
                 .catch(err => {
                     statusEl.className = 'save-status fail';
-                    statusEl.textContent = t(err.message === 'nombre' ? 'saveBadName' : 'saveFail');
+                    statusEl.textContent = t(err.message === 'nombre' ? 'saveBadName' : (payload.mode === 'daily' && err.message === 'datos' ? 'saveDailyOff' : 'saveFail'));
                 });
         }
 
@@ -4388,6 +4818,8 @@
             });
             list.innerHTML = '';
             const rows = rankData && Array.isArray(rankData[rankMode]) ? rankData[rankMode].filter(row => !BadNames.check(row.name)).slice(0, 10) : null;
+            // El script antiguo de Google todavía no conoce el desafío diario
+            if (!message && rankData && !rankData[rankMode]) message = t('rankOff');
             if (message || !rows || rows.length === 0) {
                 const p = document.createElement('div');
                 p.className = 'rank-empty';
@@ -4417,13 +4849,14 @@
             });
         }
 
-        function openRankings() {
+        function openRankings(mode = rankMode) {
+            rankMode = mode;
             sound.playSelect();
             showOverlay('screenRankings');
             if (!SCORES_URL) { renderRankings(t('rankOff')); return; }
             renderRankings(t('rankLoading'));
             const req = ++rankRequest;
-            fetch(SCORES_URL + '?top=20&t=' + Date.now())
+            fetch(SCORES_URL + '?top=20&day=' + dayKey() + '&t=' + Date.now())
                 .then(r => r.json())
                 .then(data => {
                     if (req !== rankRequest) return;
@@ -4464,6 +4897,20 @@
         document.getElementById('btnPlay').addEventListener('click', withName(startNormalGame));
         document.getElementById('btnTimeAttack').addEventListener('click', withName(startTimeAttack));
 
+        // Desafío diario y logros
+        document.getElementById('btnDaily').addEventListener('click', openDaily);
+        document.getElementById('btnDailyPlay').addEventListener('click', withName(startDaily));
+        document.getElementById('btnDailyRanking').addEventListener('click', () => openRankings('daily'));
+        document.getElementById('btnAchievements').addEventListener('click', openAchievements);
+        ['btnDailyBack', 'btnAchievementsBack'].forEach(id => {
+            document.getElementById(id).addEventListener('click', () => {
+                sound.playSelect();
+                showOverlay('screenStart');
+            });
+        });
+        checkAchievements(true); // reconoce los récords que ya tenía el jugador
+        updateAchievementsBadge();
+
         // Nombre del jugador
         document.getElementById('btnPlayerName').addEventListener('click', () => {
             sound.playSelect();
@@ -4484,7 +4931,7 @@
         });
 
         // Rankings
-        document.getElementById('btnRankings').addEventListener('click', openRankings);
+        document.getElementById('btnRankings').addEventListener('click', () => openRankings());
         document.getElementById('btnRankingsBack').addEventListener('click', () => {
             sound.playSelect();
             showOverlay('screenStart');
@@ -4536,6 +4983,7 @@
             hideTutorialMessage();
             hideIceMessage();
             freezeTimer = 0;
+            commitPops();
             gameState = 'START';
             bubbles = [];
             selectedBubble = null;
@@ -4549,8 +4997,8 @@
         // Compartir el puntaje por WhatsApp (abre la app en el celular o WhatsApp Web en el computador)
         const GAME_URL = 'https://aiksen.github.io/bubble-pop-game/';
         document.getElementById('btnShare').addEventListener('click', () => {
-            const key = gameMode === 'timeattack' ? 'shareTextTimed' : 'shareText';
-            const text = t(key, { score: formatNumber(score) }) + '\n' + GAME_URL;
+            const key = { timeattack: 'shareTextTimed', daily: 'shareTextDaily' }[gameMode] || 'shareText';
+            const text = t(key, { score: formatNumber(score), rule: dailyRuleText(currentDay)[0] }) + '\n' + GAME_URL;
             window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
         });
         /* --- Historia de Instagram ---
@@ -4661,10 +5109,10 @@
             c.fillStyle = '#c9d4ff';
             c.font = '600 52px Fredoka, Nunito, sans-serif';
             c.fillText(t('storyPoints'), W / 2, 585);
-            if (gameMode === 'timeattack') {
+            if (isTimed()) {
                 c.font = '600 40px Fredoka, Nunito, sans-serif';
                 c.fillStyle = '#93a3d1';
-                c.fillText(t('storyTimed'), W / 2, 645);
+                c.fillText(t(gameMode === 'daily' ? 'storyDaily' : 'storyTimed'), W / 2, 645);
             }
 
             // Foto de la partida, en un marco redondeado
