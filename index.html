@@ -4,6 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Bubble Pop! - Juego Arcade</title>
+    <meta name="description" content="Toca dos burbujas del mismo color y hazlas explotar. ¿Cuántos puntos puedes hacer?">
+    <!-- Vista previa del link en WhatsApp y redes (la imagen necesita la dirección completa) -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Bubble Pop!">
+    <meta property="og:title" content="Bubble Pop! 🫧 ¿Me superas?">
+    <meta property="og:description" content="Toca dos burbujas del mismo color y hazlas explotar. ¿Cuántos puntos puedes hacer?">
+    <meta property="og:url" content="https://aiksen.github.io/bubble-pop-game/">
+    <meta property="og:image" content="https://aiksen.github.io/bubble-pop-game/vista-previa.jpg">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Burbujas de colores del juego Bubble Pop!">
+    <meta name="twitter:card" content="summary_large_image">
     <!-- Tipografía moderna y juguetona de Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
     <style>
@@ -1130,6 +1143,7 @@
                 saving: 'Guardando en el ranking…',
                 saved: '✓ Guardado en el ranking',
                 saveFail: 'No se pudo guardar (sin conexión)',
+                saveBadName: 'El ranking no aceptó este nombre',
                 hudScore: 'Puntos',
                 hudLevel: 'Nivel',
                 hudCombo: 'Combo',
@@ -1242,6 +1256,7 @@
                 saving: 'Saving to the rankings…',
                 saved: '✓ Saved to the rankings',
                 saveFail: 'Couldn\'t save (no connection)',
+                saveBadName: 'The rankings didn\'t accept this name',
                 hudScore: 'Score',
                 hudLevel: 'Level',
                 hudCombo: 'Combo',
@@ -1346,10 +1361,14 @@
            ========================================================================== */
         const SCORES_URL = 'https://script.google.com/macros/s/AKfycbxj33WGt9BQUdOCM84dxEOrFCHgRl9nOBoepJgRUAnhfMSQTntGIDcE03Ig7bXYGljYoA/exec';
 
+        let languageChosen = false; // true si ya eligió idioma en una visita anterior
         function loadSavedLanguage() {
             try {
                 const saved = localStorage.getItem('bubblePopLang');
-                if (saved && I18N[saved]) return saved;
+                if (saved && I18N[saved]) {
+                    languageChosen = true;
+                    return saved;
+                }
             } catch (e) { /* localStorage no disponible */ }
             return 'es';
         }
@@ -1384,8 +1403,9 @@
                     const AudioCtx = window.AudioContext || window.webkitAudioContext;
                     this.ctx = new AudioCtx();
                 }
-                if (this.ctx.state === 'suspended') {
-                    this.ctx.resume();
+                // 'suspended' al cargar; en iPhone queda 'interrupted' después de una llamada
+                if (this.ctx.state !== 'running') {
+                    this.ctx.resume().catch(() => {});
                 }
             }
 
@@ -2038,6 +2058,9 @@
         let tickIsTock = false;
         let tutorialActive = false;   // pareja de práctica antes de la partida
         let tutorialTimeout = null;
+        // La práctica sale solo la primera vez (quien ya tiene récord también la hizo)
+        let tutorialDone = highScore > 0;
+        try { tutorialDone = tutorialDone || localStorage.getItem('bubblePopTutorialDone') === '1'; } catch (e) { /* sin localStorage */ }
         const tutorialMsgEl = document.getElementById('tutorialMsg');
         let particles = [];
         let shockwaves = [];
@@ -3815,7 +3838,17 @@
             tutorialMsgEl.classList.remove('done');
         }
 
-        // Al pulsar "Jugar": primero una pareja de práctica con el mensaje de ayuda
+        // Al pulsar "Jugar": la primera vez pasa por la práctica, después va directo a la partida
+        function startNormalGame() {
+            if (!tutorialDone) {
+                startTutorial();
+                return;
+            }
+            gameMode = 'normal';
+            startNewGame();
+        }
+
+        // Primera partida: antes una pareja de práctica con el mensaje de ayuda
         function startTutorial() {
             gameMode = 'normal';
             startNewGame();
@@ -3843,6 +3876,8 @@
         }
 
         function completeTutorial() {
+            tutorialDone = true;
+            try { localStorage.setItem('bubblePopTutorialDone', '1'); } catch (e) { /* sin localStorage */ }
             tutorialMsgEl.textContent = t('tutorialDone');
             tutorialMsgEl.classList.add('done');
             sound.playLevelUp();
@@ -3856,6 +3891,7 @@
                 spawnBubble(colorOrder[0]);
                 hudEl.classList.remove('hidden');
                 updateHUD();
+                if (document.hidden) autoPause(); // salió del juego justo al terminar la práctica
             }, 1600);
         }
 
@@ -4042,11 +4078,26 @@
                 gameState = 'PAUSED';
                 showOverlay('screenPause');
             } else if (gameState === 'PAUSED') {
+                sound.init(); // reactiva el audio si una llamada lo cortó
                 gameState = 'PLAYING';
                 lastTime = performance.now();
                 showOverlay(null);
             }
         }
+
+        // Pausa sola si entra una llamada, se abre una notificación o se sale del juego.
+        // La partida sigue solo cuando el jugador pulsa "Continuar".
+        function autoPause() {
+            if (gameState === 'PLAYING' && !tutorialActive) togglePause();
+            // Con el juego oculto el bucle no corre, así que la música se detiene aquí
+            if (document.hidden && music.playing) music.stop();
+        }
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) autoPause();
+        });
+        window.addEventListener('blur', autoPause);
+        window.addEventListener('pagehide', autoPause);
+        document.addEventListener('pause', autoPause); // app de iPhone (Capacitor)
 
         function updateSoundButtons() {
             const label = sound.enabled ? t('soundOn') : t('soundOff');
@@ -4122,36 +4173,43 @@
            símbolos en vez de letras (p3n3, @), letras repetidas (peeene), espacios
            o puntos intercalados (p.e.n.e) y letras que suenan igual (k/c, v/b, z/s, w/hu). */
         const BadNames = (() => {
-            // Se bloquean aunque estén dentro de otra palabra ("elpene", "pico123")
+            // Se bloquean aunque estén pegadas a otras letras de la misma palabra ("elpene", "pichula123")
             const INSIDE = [
                 // Español (con chilenismos)
-                'pene', 'vagina', 'pichula', 'pico', 'tula', 'cojon', 'clitoris', 'semen', 'teton', 'tetona', 'tetas',
-                'poronga', 'verga', 'polla', 'pija', 'chocho', 'conchetu', 'conchesu', 'conchadesu', 'conchatu',
-                'chucha', 'chuchetu', 'ctumare', 'tumadre', 'tumare', 'putamadre', 'puta', 'puto', 'prostitut',
-                'perra', 'zorra', 'maraco', 'maricon', 'marica', 'culiao', 'culiado', 'culiar', 'culear', 'qliao',
-                'culo', 'ojete', 'mierda', 'cagon', 'cagar', 'cagada', 'follar', 'joder', 'jodete', 'carajo', 'cabron',
-                'pendejo', 'pendeja', 'malparid', 'gonorrea', 'mamon', 'mamahuevo', 'mamaguevo', 'chupalo', 'chupala',
+                'pene', 'vagina', 'pichula', 'cojon', 'clitoris', 'teton', 'tetona', 'tetas',
+                'poronga', 'chocho', 'conchetu', 'conchesu', 'conchadesu', 'conchatu',
+                'chucha', 'chuchetu', 'ctumare', 'tumadre', 'tumare', 'putamadre', 'puta', 'prostitut',
+                'maricon', 'culiao', 'culiado', 'culiar', 'culear', 'qliao',
+                'culo', 'ojete', 'mierda', 'cagar', 'cagada', 'follar', 'jodete', 'cabron',
+                'pendejo', 'pendeja', 'malparid', 'gonorrea', 'mamahuevo', 'mamaguevo', 'chupalo', 'chupala',
                 'chupame', 'pajero', 'pajera', 'sacowea', 'weon', 'aweonao', 'ahueonao', 'huevon', 'guevon', 'hueon',
-                'gueon', 'webon', 'imbecil', 'idiota', 'estupid', 'tarado', 'tarada', 'retrasad', 'subnormal', 'mongol',
-                'baboso', 'babosa', 'tonto', 'tonta', 'nazi', 'hitler', 'violador', 'porno', 'sexo', 'sexy', 'sexual',
-                'orgasm', 'masturb',
+                'gueon', 'webon', 'imbecil', 'idiota', 'estupid', 'retrasad', 'subnormal',
+                'hitler', 'violador', 'porno', 'orgasm', 'masturb',
                 // Inglés
-                'fuck', 'fuk', 'shit', 'bitch', 'cunt', 'pussy', 'penis', 'asshole', 'bastard', 'nigga', 'nigger',
-                'faggot', 'retard', 'whore', 'slut', 'dildo', 'boobs', 'cocksuck', 'motherf', 'wanker', 'kkk'
+                'fuck', 'bitch', 'pussy', 'asshole', 'nigga', 'nigger',
+                'faggot', 'whore', 'dildo', 'boobs', 'cocksuck', 'motherf', 'wanker'
             ];
-            // Solo se bloquean como palabra suelta o como nombre completo
+            // Se bloquean solo como palabra completa (también en plural): dentro de otra
+            // palabra aparecen en nombres reales (Caputo, Vergara, Zorrilla, Ignazio, Semenov)
             const WHOLE = [
-                'wn', 'wea', 'ctm', 'csm', 'hdp', 'ql', 'qlo', 'poto', 'raja', 'paja', 'cola', 'pito', 'orto', 'maraca',
-                'concha', 'teta', 'ano', 'caca', 'coño', 'bobo', 'boba', 'mrd', 'ptm', 'dick', 'cock', 'cum', 'fag',
-                'rape', 'ass', 'tit', 'tits', 'sex', 'wtf', 'stfu', 'gtfo', 'fu'
+                'puto', 'putito', 'putita', 'polla', 'verga', 'pija', 'perra', 'zorra', 'marica', 'maraco', 'maraca', 'mamon', 'cagon',
+                'joder', 'carajo', 'semen', 'sexo', 'sexy', 'sexual', 'mongol', 'mongolico', 'tarado', 'tarada', 'tula',
+                'baboso', 'babosa', 'tonto', 'tonta', 'nazi', 'neonazi', 'bobo', 'boba',
+                'wn', 'wea', 'ctm', 'csm', 'hdp', 'ql', 'qlo', 'poto', 'paja', 'orto', 'teta', 'ano', 'caca', 'mrd', 'ptm',
+                'fuking', 'coño', 'shit', 'bullshit', 'cunt', 'penis', 'bastard', 'retard', 'retarded', 'slut', 'kkk',
+                'cum', 'fag', 'rape', 'rapist', 'ass', 'tit', 'sex', 'wtf', 'stfu', 'gtfo'
             ];
-            // Palabras normales que contienen alguna de las de arriba (no se bloquean)
+            // También son nombres o apellidos (Marco Pico, Ana Concha, Dick Turner): se bloquean
+            // solo si no hay un nombre al lado ("pico", "el pico", "chupa el pico")
+            const ALONE = ['pico', 'concha', 'raja', 'cola', 'pito', 'dick', 'cock', 'fuk'];
+            const FILLER = ['el', 'la', 'los', 'las', 'un', 'una', 'mi', 'tu', 'su', 'de', 'come', 'chupa', 'big', 'my', 'the', 'suck'];
+            // Palabras y nombres normales que contienen alguna de INSIDE (no se bloquean)
             const ALLOWED = [
-                'penelop', 'epico', 'tipico', 'tropico', 'topico', 'picolo', 'picor', 'pijama', 'computa', 'computo',
-                'diputa', 'diputo', 'imputa', 'reputa', 'disputa', 'disputo', 'tulio', 'tulip', 'espatula', 'capitula',
-                'escula', 'masculo', 'calculo', 'vergara', 'bergamo', 'berganza', 'maricarmen', 'maricruz', 'maricel',
-                'mongolia', 'nigeria'
+                'penelop', 'penezic', 'openheimer', 'oppenheimer', 'computa', 'diputa', 'imputa', 'reputa', 'disputa',
+                'masculo', 'calculo', 'mccullo', 'mcculo', 'mculo', 'mikulov', 'kuleskov'
             ];
+            // Nombres reales que suenan como una grosería: se aceptan escritos exactamente así
+            const REAL_NAMES = new Set(['marika', 'hanno', 'anno', 'gun', 'kloss', 'cloos', 'phuc', 'tuula', 'tulla', 'fucci', 'dildora', 'jankovitch', 'pennestri']);
 
             function base(raw, digitsAsLetters) {
                 let s = String(raw || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -4186,6 +4244,11 @@
             const inside = [...new Set(INSIDE.map(prep))];
             const whole = new Set(WHOLE.map(prep));
             const allowed = [...new Set(ALLOWED.map(prep))].sort((a, b) => b.length - a.length);
+            const insideSet = new Set(inside);
+            const alone = new Set(ALONE.map(prep));
+            const filler = new Set(FILLER.map(prep));
+            // Insultos de varias palabras: se buscan también con el nombre todo junto
+            const phrases = ['conchetu', 'conchatu', 'conchesu', 'conchadesu', 'conchadetu', 'chuchetu', 'tumadre', 'putamadre', 'mamahuevo', 'motherf', 'cocksuck'].map(prep);
 
             function hasBadPart(text) {
                 let rest = text;
@@ -4193,17 +4256,27 @@
                 return inside.some(w => rest.includes(w));
             }
 
-            // true si el nombre tiene una grosería o insulto
+            const singular = w => w.replace(/s$/, '');
+            const isWhole = w => whole.has(w) || whole.has(singular(w));
+            const isBadWord = w => shorten(w).some(v => isWhole(v) || hasBadPart(v));
+
+            // true si el nombre tiene una grosería o insulto.
+            // Cada palabra se revisa por separado, para no juntar por accidente el final
+            // de un nombre con el comienzo del apellido ("Ana Silva", "Mari Cabrera").
             function check(raw) {
                 for (const digitsAsLetters of [true, false]) {
-                    const text = base(raw, digitsAsLetters);
-                    const compact = sound(text.replace(/[^a-z]/g, ''));
-                    const words = text.split(/[^a-z]+/).filter(Boolean).map(sound);
-                    for (const w of [compact, ...words]) {
-                        for (const v of shorten(w)) {
-                            if (whole.has(v) || hasBadPart(v)) return true;
-                        }
-                    }
+                    const words = base(raw, digitsAsLetters).split(/[^a-z]+/).filter(w => w && !REAL_NAMES.has(w));
+                    const sounds = words.map(sound);
+                    if (sounds.some(isBadWord)) return true;
+
+                    // Palabra escrita con separaciones: "p.e.n.e", "p u t a", "pu-ta"
+                    const pieces = words.map(w => w.length <= 2 ? w : '|').join('').split('|').filter(Boolean);
+                    if (pieces.some(p => isBadWord(sound(p)))) return true;
+                    const joined = sound(words.join(''));
+                    if (shorten(joined).some(v => isWhole(v) || insideSet.has(v) || phrases.some(p => v.includes(p)))) return true;
+
+                    const rest = sounds.filter(w => !filler.has(w));
+                    if (rest.length && rest.every(w => shorten(w).some(v => alone.has(v) || alone.has(singular(v))))) return true;
                 }
                 return false;
             }
@@ -4287,13 +4360,13 @@
             })
                 .then(r => r.json())
                 .then(res => {
-                    if (!res || !res.ok) throw new Error('rechazado');
+                    if (!res || !res.ok) throw new Error((res && res.error) || 'rechazado');
                     statusEl.className = 'save-status ok';
                     statusEl.textContent = t('saved');
                 })
-                .catch(() => {
+                .catch(err => {
                     statusEl.className = 'save-status fail';
-                    statusEl.textContent = t('saveFail');
+                    statusEl.textContent = t(err.message === 'nombre' ? 'saveBadName' : 'saveFail');
                 });
         }
 
@@ -4369,6 +4442,9 @@
         applyLanguage();
         updatePlayerLabel();
 
+        // El idioma se pregunta solo la primera vez; después se cambia con el botón 🌐 del menú
+        if (languageChosen) showOverlay('screenStart');
+
         // Pantalla de idioma: al elegir, se guarda y se pasa al menú principal
         document.querySelectorAll('#screenLanguage .lang-btn').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -4385,7 +4461,7 @@
 
 
         // Botones Inicio
-        document.getElementById('btnPlay').addEventListener('click', withName(startTutorial));
+        document.getElementById('btnPlay').addEventListener('click', withName(startNormalGame));
         document.getElementById('btnTimeAttack').addEventListener('click', withName(startTimeAttack));
 
         // Nombre del jugador
