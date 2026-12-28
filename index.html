@@ -730,6 +730,23 @@
             box-shadow: 0 0 34px rgba(58, 134, 255, 0.7), inset 0 -6px 18px rgba(0, 0, 0, 0.25);
             animation: bubbleBob 2.6s ease-in-out -1.1s infinite;
         }
+        /* Calendario con la fecha de hoy (el emoji de calendario siempre dice 17 de julio en iPhone) */
+        .cal-icon {
+            display: inline-flex;
+            flex-direction: column;
+            width: 2.1em;
+            border-radius: 0.4em;
+            overflow: hidden;
+            background: #fff;
+            text-align: center;
+            line-height: 1;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+        }
+        .cal-month { background: #ff3b5c; color: #fff; font-size: 0.62em; font-weight: 700; padding: 0.22em 0; text-transform: uppercase; }
+        .cal-day { color: #1b263b; font-size: 1.15em; font-weight: 700; padding: 0.12em 0 0.16em; }
+        .daily-bubble .cal-icon { font-size: calc(var(--time-size) * 0.145); margin-bottom: 5px; }
+        .daily-title { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 26px; margin-bottom: 8px; }
+        .daily-title .cal-icon { font-size: 18px; }
         .daily-bubble {
             width: var(--time-size);
             height: var(--time-size);
@@ -1036,7 +1053,7 @@
                     <span class="mode-bubble-label" data-i18n-html="menuTimeAttack">CONTRA-<br>RRELOJ</span>
                 </button>
                 <button class="mode-bubble daily-bubble" id="btnDaily">
-                    <span class="mode-bubble-icon">📅</span>
+                    <span class="cal-icon" aria-hidden="true"><span class="cal-month"></span><span class="cal-day"></span></span>
                     <span class="mode-bubble-label" data-i18n-html="menuDaily">DESAFÍO<br>DIARIO</span>
                 </button>
             </div>
@@ -1071,7 +1088,7 @@
     <!-- PANTALLA DEL DESAFÍO DIARIO -->
     <section class="overlay menu-bg hidden" id="screenDaily">
         <div class="card" style="max-width: 380px;">
-            <h2 style="font-size: 26px; margin-bottom: 6px;" data-i18n="dailyTitle">📅 Desafío diario</h2>
+            <h2 class="daily-title"><span class="cal-icon" aria-hidden="true"><span class="cal-month"></span><span class="cal-day"></span></span><span data-i18n="dailyTitle">Desafío diario</span></h2>
             <p class="subtitle" data-i18n="dailySubtitle">Una regla distinta cada día, igual para todos. Tienes 60 segundos.</p>
             <div class="daily-rule">
                 <h3 id="dailyRuleName"></h3>
@@ -1134,7 +1151,7 @@
             <div class="rank-tabs">
                 <button class="rank-tab active" data-mode="normal" data-i18n="rankNormal">Normal</button>
                 <button class="rank-tab" data-mode="timeattack" data-i18n="rankTime">⏱️ Contrarreloj</button>
-                <button class="rank-tab" data-mode="daily" data-i18n="rankDaily">📅 Hoy</button>
+                <button class="rank-tab" data-mode="daily" data-i18n="rankDaily">Hoy</button>
             </div>
             <div class="rank-list" id="rankList"></div>
             <button class="btn-primary" id="btnRankingsBack" data-i18n="back">← Volver</button>
@@ -1269,16 +1286,16 @@
                 menuPlayHint: 'toca la burbuja',
                 menuTimeAttack: 'CONTRA-<br>RRELOJ',
                 menuDaily: 'DESAFÍO<br>DIARIO',
-                dailyTitle: '📅 Desafío diario',
+                dailyTitle: 'Desafío diario',
                 dailySubtitle: 'Una regla distinta cada día, igual para todos. Tienes 60 segundos.',
                 dailyStreakLabel: 'Días seguidos',
                 dailyRanking: '🏆 Ranking de hoy',
-                rankDaily: '📅 Hoy',
+                rankDaily: 'Hoy',
                 saveDailyOff: 'El ranking diario todavía no está activado',
                 statBestToday: 'Mejor de hoy',
                 newRecordToday: '★ ¡TU MEJOR PUNTAJE DE HOY! ★',
-                storyDaily: '📅 Desafío diario',
-                shareTextDaily: '¡Mira mi puntaje en el desafío diario de Bubble Pop! 📅🫧 Hice {score} puntos en "{rule}". ¿Me superas hoy?',
+                storyDaily: '🎯 Desafío diario',
+                shareTextDaily: '¡Mira mi puntaje en el desafío diario de Bubble Pop! 🎯🫧 Hice {score} puntos en "{rule}". ¿Me superas hoy?',
                 dailyRules: {
                     threeColors: ['Solo 3 colores', 'Hay menos colores, así que encontrar parejas es más fácil. ¡Ve por el combo!'],
                     golden: ['Fiebre del oro', 'Las Golden Bubbles salen a cada rato y dan 500 puntos extra.'],
@@ -1423,16 +1440,16 @@
                 menuPlayHint: 'tap the bubble',
                 menuTimeAttack: 'TIME<br>ATTACK',
                 menuDaily: 'DAILY<br>CHALLENGE',
-                dailyTitle: '📅 Daily challenge',
+                dailyTitle: 'Daily challenge',
                 dailySubtitle: 'A different rule every day, the same for everyone. You have 60 seconds.',
                 dailyStreakLabel: 'Days in a row',
                 dailyRanking: '🏆 Today\'s ranking',
-                rankDaily: '📅 Today',
+                rankDaily: 'Today',
                 saveDailyOff: 'The daily ranking is not turned on yet',
                 statBestToday: 'Best today',
                 newRecordToday: '★ YOUR BEST SCORE TODAY! ★',
-                storyDaily: '📅 Daily challenge',
-                shareTextDaily: 'Check out my score in the Bubble Pop! daily challenge 📅🫧 I got {score} points in "{rule}". Can you beat me today?',
+                storyDaily: '🎯 Daily challenge',
+                shareTextDaily: 'Check out my score in the Bubble Pop! daily challenge 🎯🫧 I got {score} points in "{rule}". Can you beat me today?',
                 dailyRules: {
                     threeColors: ['Only 3 colors', 'Fewer colors make pairs easier to find. Go for the combo!'],
                     golden: ['Gold rush', 'Golden Bubbles show up all the time and give 500 extra points.'],
@@ -4078,6 +4095,7 @@
         }
 
         function showOverlay(id) {
+            refreshCalendar();
             ['screenLanguage', 'screenStart', 'screenDaily', 'screenAchievements', 'screenHowTo', 'screenName', 'screenRankings', 'screenSpecials', 'screenPause', 'screenGameOver'].forEach(screenId => {
                 document.getElementById(screenId).classList.add('hidden');
             });
@@ -4324,8 +4342,8 @@
             { key: 'time15k', icon: '⏱️', goal: 15000, now: () => Math.max(timeHighScore, gameMode === 'timeattack' ? score : 0) },
             { key: 'bombs2', icon: '💣', goal: 2, now: () => bombsThisGame },
             { key: 'specials5', icon: '✨', goal: 5, now: () => stats.specials.length, show: true },
-            { key: 'daily1', icon: '📅', goal: 1, now: dailyStreak },
-            { key: 'daily3', icon: '🗓️', goal: 3, now: dailyStreak, show: true },
+            { key: 'daily1', icon: '🤝', goal: 1, now: dailyStreak },
+            { key: 'daily3', icon: '⚡', goal: 3, now: dailyStreak, show: true },
             { key: 'daily7', icon: '👑', goal: 7, now: dailyStreak, show: true }
         ];
 
@@ -4523,6 +4541,7 @@
         }
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) autoPause();
+            else refreshCalendar(); // puede haber cambiado el día mientras estaba fuera
         });
         window.addEventListener('blur', autoPause);
         window.addEventListener('pagehide', autoPause);
@@ -4554,6 +4573,14 @@
             sound.playSelect();
         }
 
+        // Pone el mes y el día de hoy en los íconos de calendario
+        function refreshCalendar() {
+            const now = new Date();
+            const month = now.toLocaleDateString(LOCALES[currentLang] || 'es-ES', { month: 'short' }).replace('.', '').slice(0, 3);
+            document.querySelectorAll('.cal-month').forEach(el => { el.textContent = month; });
+            document.querySelectorAll('.cal-day').forEach(el => { el.textContent = now.getDate(); });
+        }
+
         // Aplica el idioma actual a todos los textos de la interfaz
         function applyLanguage() {
             document.documentElement.lang = currentLang;
@@ -4577,6 +4604,7 @@
             });
 
             updateSoundButtons();
+            refreshCalendar();
             document.getElementById('startHighScore').textContent = formatNumber(highScore);
             document.getElementById('startTimeHighScore').textContent = formatNumber(timeHighScore);
         }
