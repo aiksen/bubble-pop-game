@@ -7,6 +7,7 @@
  */
 
 const HOJA = 'Puntajes';
+const MODO_DIARIO = 'Desafío diario';
 const MAX_PUNTAJE = 5000000;   // puntajes más altos se consideran trampa
 const ESPERA_SEGUNDOS = 5;     // un mismo nombre no puede enviar más de 1 puntaje cada 5 s
 
@@ -18,6 +19,10 @@ function hoja_() {
     hoja.appendRow(['Fecha', 'Nombre', 'Puntaje', 'Modo', 'Nivel', 'Combo máx.', 'Burbujas']);
     hoja.getRange(1, 1, 1, 7).setFontWeight('bold');
     hoja.setFrozenRows(1);
+  }
+  // Columna del desafío diario (se agrega sola a las planillas que ya existían)
+  if (hoja.getRange(1, 8).getValue() !== 'Día del desafío') {
+    hoja.getRange(1, 8).setValue('Día del desafío').setFontWeight('bold');
   }
   return hoja;
 }
@@ -31,6 +36,19 @@ function entero_(valor, min, max) {
   const n = Math.floor(Number(valor));
   if (!isFinite(n) || n < min || n > max) return null;
   return n;
+}
+
+// Día del desafío como 'AAAA-MM-DD'. Se acepta un día de diferencia por los husos horarios.
+function diaValido_(valor) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(valor || ''));
+  if (!m) return null;
+  const lejos = Math.abs(Date.UTC(+m[1], +m[2] - 1, +m[3], 12) - Date.now()) > 48 * 3600 * 1000;
+  return lejos ? null : m[0];
+}
+
+// La planilla convierte el día en fecha: se devuelve siempre como 'AAAA-MM-DD'
+function textoDia_(valor, zona) {
+  return valor instanceof Date ? Utilities.formatDate(valor, zona, 'yyyy-MM-dd') : String(valor || '');
 }
 
 function limpiarNombre_(valor) {
@@ -164,13 +182,14 @@ function doPost(e) {
   try {
     const d = JSON.parse(e.postData.contents);
     const nombre = limpiarNombre_(d.name);
-    const modo = d.mode === 'timeattack' ? 'Contrarreloj' : (d.mode === 'normal' ? 'Normal' : null);
+    const modo = { normal: 'Normal', timeattack: 'Contrarreloj', daily: MODO_DIARIO }[d.mode] || null;
+    const dia = d.mode === 'daily' ? diaValido_(d.day) : '';
     const puntaje = entero_(d.score, 1, MAX_PUNTAJE);
     const nivel = entero_(d.level, 1, 999);
     const combo = entero_(d.combo, 1, 999) || 1;
     const burbujas = entero_(d.popped, 0, 1000000) || 0;
 
-    if (!nombre || !modo || puntaje === null || nivel === null) {
+    if (!nombre || !modo || dia === null || puntaje === null || nivel === null) {
       return respuesta_({ ok: false, error: 'datos' });
     }
     if (BadNames.check(nombre)) return respuesta_({ ok: false, error: 'nombre' });
@@ -184,7 +203,7 @@ function doPost(e) {
     const candado = LockService.getScriptLock();
     candado.waitLock(10000);
     try {
-      hoja_().appendRow([new Date(), nombre, puntaje, modo, nivel, combo, burbujas]);
+      hoja_().appendRow([new Date(), nombre, puntaje, modo, nivel, combo, burbujas, dia]);
     } finally {
       candado.releaseLock();
     }
@@ -199,14 +218,18 @@ function doGet(e) {
   const top = entero_(e && e.parameter && e.parameter.top, 1, 100) || 10;
   const hoja = hoja_();
   const filas = hoja.getLastRow() - 1;
-  const mejores = { normal: {}, timeattack: {} };
+  const mejores = { normal: {}, timeattack: {}, daily: {} };
+  const dia = diaValido_(e && e.parameter && e.parameter.day);
+  const zona = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
 
   if (filas > 0) {
-    hoja.getRange(2, 1, filas, 4).getValues().forEach(function (f) {
+    hoja.getRange(2, 1, filas, 8).getValues().forEach(function (f) {
       const nombre = String(f[1] || '').trim();
       const puntaje = Number(f[2]) || 0;
       if (!nombre || puntaje <= 0 || BadNames.check(nombre)) return;
-      const modo = f[3] === 'Contrarreloj' ? 'timeattack' : 'normal';
+      const modo = f[3] === 'Contrarreloj' ? 'timeattack' : (f[3] === MODO_DIARIO ? 'daily' : 'normal');
+      // Del desafío diario solo cuentan las partidas del día pedido
+      if (modo === 'daily' && textoDia_(f[7], zona) !== dia) return;
       const clave = nombre.toLowerCase();
       const actual = mejores[modo][clave];
       if (!actual || puntaje > actual.score) {
@@ -220,7 +243,7 @@ function doGet(e) {
   }
 
   const salida = {};
-  ['normal', 'timeattack'].forEach(function (modo) {
+  ['normal', 'timeattack', 'daily'].forEach(function (modo) {
     salida[modo] = Object.keys(mejores[modo])
       .map(function (k) { return mejores[modo][k]; })
       .sort(function (a, b) { return b.score - a.score; })
